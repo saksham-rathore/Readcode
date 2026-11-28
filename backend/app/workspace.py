@@ -4,15 +4,18 @@ import binascii
 from pathlib import PureWindowsPath
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select, update
+from sqlalchemy import delete, desc, select, update
+from sqlalchemy.exc import IntegrityError
 
 from .auth import ACCOUNT_OWNER_PREFIX, ActiveSession, Database
 from .config import get_settings
 from .model_providers import model_catalog
-from .models import Conversation, ConversationTask, Message, Project
+from .model_usage import UsageSummary, summarize_usage
+from .models import Conversation, ConversationTask, LinkedPullRequest, Message, Project, SideConversation
+from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
 from .schemas import MessageRead, ProjectRead, ThreadCreate, ThreadHistory, ThreadRead, ThreadTask, WorkspaceModelRead
 from .workspace_actions import ActionRequest, ActionResult, run_action
@@ -22,6 +25,15 @@ router = APIRouter(prefix="/v1/workspace")
 
 class Approval(BaseModel):
     approved: Literal[True]
+
+
+class PullRequestLink(BaseModel):
+    number: int = Field(gt=0, le=2**31 - 1)
+    linked: bool
+
+
+class OpenSideChat(BaseModel):
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
 
 
 class FileWrite(Approval):
@@ -148,6 +160,12 @@ async def list_agents(_: Owner):
     ]
 
 
+@router.get("/usage", response_model=UsageSummary)
+async def get_usage(owner: Owner, db: Database, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return await summarize_usage(db, owner, get_settings())
+
+
 @router.post("/project-sources", response_model=ProjectRead, status_code=201)
 async def create_project_from_source(payload: ProjectSource, owner: Owner, db: Database):
     project = Project(id=str(uuid4()), owner_id=owner, name=payload.name.strip())
@@ -169,6 +187,7 @@ async def create_project_from_source(payload: ProjectSource, owner: Owner, db: D
 async def list_threads(project: ProjectAccess, owner: Owner, db: Database):
     result = await db.execute(select(Conversation, ConversationTask).outerjoin(ConversationTask).where(
         Conversation.project_id == project.id, Conversation.owner_id == owner,
+        ~select(SideConversation.thread_id).where(SideConversation.conversation_id == Conversation.id).exists(),
     ).order_by(desc(Conversation.updated_at), Conversation.id).limit(100))
     return [describe_thread(thread, task) for thread, task in result]
 
@@ -195,6 +214,85 @@ async def thread_history(thread: ThreadAccess, db: Database):
         **describe_thread(thread, task).model_dump(),
         messages=[MessageRead.model_validate(message) for message in reversed(result.all())],
     )
+
+
+@router.get("/threads/{thread_id}/side-chat", response_model=ThreadHistory | None)
+async def side_chat(thread: ThreadAccess, db: Database):
+    link = await db.get(SideConversation, thread.id)
+    if link is None:
+        return None
+    return await thread_history(await db.get(Conversation, link.conversation_id), db)
+
+
+@router.post("/threads/{thread_id}/side-chat", response_model=ThreadHistory)
+async def open_side_chat(payload: OpenSideChat, thread: ThreadAccess, db: Database, owner: Owner):
+    require_agent(payload.agent_id)
+    parent_id = thread.id
+    link = await db.get(SideConversation, parent_id)
+    if link is not None:
+        return await thread_history(await db.get(Conversation, link.conversation_id), db)
+    conversation = Conversation(owner_id=owner, project_id=thread.project_id, title="Side chat")
+    db.add(conversation)
+    await db.flush()
+    db.add_all([
+        SideConversation(thread_id=parent_id, conversation_id=conversation.id),
+        ConversationTask(conversation_id=conversation.id, agent_id=payload.agent_id, status="open"),
+    ])
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        link = await db.get(SideConversation, parent_id)
+        if link is None:
+            raise
+        conversation = await db.get(Conversation, link.conversation_id)
+    return await thread_history(conversation, db)
+
+
+@router.get("/projects/{project_id}/pull-requests", response_model=list[PullRequest])
+async def project_pull_requests(project: ProjectAccess, db: Database, request: Request):
+    remote = project.repository_url
+    await db.commit()
+    return await fetch_pull_requests(request.app.state.http, remote)
+
+
+@router.get("/threads/{thread_id}/pull-requests", response_model=list[PullRequest])
+async def linked_pull_requests(thread: ThreadAccess, db: Database):
+    links = (await db.scalars(select(LinkedPullRequest).where(
+        LinkedPullRequest.thread_id == thread.id,
+    ).order_by(LinkedPullRequest.number.desc()))).all()
+    if not links:
+        return []
+    project = await db.get(Project, thread.project_id)
+    _, web, _ = pull_request_urls(project.repository_url)
+    return [PullRequest(number=link.number, title=link.title, state="linked", url=f"{web}/{link.number}") for link in links]
+
+
+@router.post("/threads/{thread_id}/pull-requests")
+async def update_pull_request_link(payload: PullRequestLink, thread: ThreadAccess, db: Database, request: Request):
+    thread_id = thread.id
+    if not payload.linked:
+        await db.execute(delete(LinkedPullRequest).where(
+            LinkedPullRequest.thread_id == thread_id, LinkedPullRequest.number == payload.number,
+        ))
+        await db.commit()
+        return {"linked": False}
+    if await db.get(LinkedPullRequest, (thread_id, payload.number)) is not None:
+        return {"linked": True}
+    project = await db.get(Project, thread.project_id) if thread.project_id else None
+    remote = project.repository_url if project else None
+    await db.commit()
+    pull, = await fetch_pull_requests(request.app.state.http, remote, payload.number)
+    if pull.number != payload.number:
+        raise HTTPException(502, "The Git host returned a different pull request.")
+    db.add(LinkedPullRequest(thread_id=thread_id, number=pull.number, title=pull.title))
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        if await db.get(LinkedPullRequest, (thread_id, payload.number)) is None:
+            raise
+    return {"linked": True}
 
 
 @router.post("/threads/{thread_id}/task", response_model=ThreadRead)

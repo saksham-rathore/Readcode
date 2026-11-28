@@ -3,10 +3,10 @@ import { appOrigin, noStore, sessionAuthorization } from "@/lib/account-server";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const readRoutes = new RegExp(
-  `^(agents|projects|projects/${uuid}/(?:threads|repository)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints))?)$`,
+  `^(agents|usage|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?)$`,
 );
 const writeRoutes = new RegExp(
-  `^(project-sources|projects|chat|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:task|worktree|file|checkpoints|restore))$`,
+  `^(project-sources|projects|chat|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:task|worktree|file|checkpoints|restore|pull-requests|side-chat))$`,
 );
 
 function error(message: string, status: number) {

@@ -22,6 +22,30 @@ class Model:
         return bool(self.key.get_secret_value().strip())
 
 
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+def token_count(value: object) -> int | None:
+    if type(value) is int and 0 <= value <= 2**53 - 1:
+        return value
+    return None
+
+
+def read_completion(answer: str, usage: object, protocol: str) -> Completion:
+    if not isinstance(usage, dict):
+        return Completion(answer, None, None)
+    if protocol == "anthropic":
+        counts = [token_count(usage.get(field, 0)) for field in ("cache_creation_input_tokens", "cache_read_input_tokens")]
+        counts.append(token_count(usage.get("input_tokens")))
+        input_tokens = sum(count for count in counts if count is not None) if None not in counts else None
+        return Completion(answer, input_tokens, token_count(usage.get("output_tokens")))
+    return Completion(answer, token_count(usage.get("prompt_tokens")), token_count(usage.get("completion_tokens")))
+
+
 def model_catalog(settings: Settings) -> dict[str, Model]:
     openai_key = SecretStr(settings.openai_api_key or "")
     catalog = {"default": Model("OpenAI", settings.openai_model, settings.openai_base_url, openai_key)}
@@ -58,7 +82,7 @@ async def complete(
     model: Model,
     system: str,
     messages: list[dict[str, str]],
-) -> str:
+) -> Completion:
     base = model.base_url.rstrip("/")
     key = model.key.get_secret_value().strip()
     try:
@@ -69,8 +93,9 @@ async def complete(
                 json={"model": model.model, "system": system, "messages": messages, "max_tokens": 4096},
             )
             response.raise_for_status()
+            data = response.json()
             answer = "\n".join(
-                block["text"] for block in response.json()["content"] if block["type"] == "text"
+                block["text"] for block in data["content"] if block["type"] == "text"
             )
         else:
             body = {"model": model.model, "messages": [{"role": "system", "content": system}, *messages]}
@@ -80,10 +105,11 @@ async def complete(
                 f"{base}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=body,
             )
             response.raise_for_status()
-            answer = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            answer = data["choices"][0]["message"]["content"]
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError("No text response from the provider")
-        return answer
+        return read_completion(answer, data.get("usage"), model.protocol)
     except httpx.HTTPStatusError as error:
         if error.response.status_code == 429:
             raise HTTPException(429, "The model provider reached its rate or quota limit.") from None

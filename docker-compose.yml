@@ -51,6 +51,9 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       WORKSPACE_DIR: /srv/data/workspaces
       WORKSPACE_AGENTS:
+      MODEL_PRICES:
+      DAILY_TOKEN_BUDGET:
+      WEEKLY_TOKEN_BUDGET:
     volumes:
       - workspace_data:/srv/data/workspaces
     ports:

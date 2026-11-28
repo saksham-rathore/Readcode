@@ -17,6 +17,7 @@ from .workspace_actions import ACTION_DESCRIPTIONS, Action, ActionSuggestion, av
 from .config import get_settings
 from .database import Base, engine, get_session
 from .model_providers import complete, get_model
+from .model_usage import usage_record
 from .models import Conversation, ConversationTask, Message, Project
 from .schemas import ChatRequest, ChatResponse, ProjectCreate, ProjectRead
 
@@ -135,10 +136,11 @@ async def chat(payload: ChatRequest, request: Request, owner_id: str = Depends(r
     answer = await complete(request.app.state.http, model, system_prompt, [*history, {"role": "user", "content": payload.prompt}])
 
     session.add(Message(conversation_id=conversation.id, role="user", content=payload.prompt))
-    session.add(Message(conversation_id=conversation.id, role="assistant", content=answer))
+    session.add(Message(conversation_id=conversation.id, role="assistant", content=answer.text))
+    session.add(usage_record(owner_id, model, answer, settings))
     conversation.updated_at = datetime.now(timezone.utc)
     await session.commit()
-    return ChatResponse(conversation_id=conversation.id, answer=answer, model=model.model)
+    return ChatResponse(conversation_id=conversation.id, answer=answer.text, model=model.model)
 
 
 @app.post("/v1/workspace/projects/{project_id}/action-suggestions")
@@ -157,7 +159,10 @@ async def suggest_workspace_action(
         "or reply none when no action matches. Do not execute anything or supply arguments. Available actions:\n"
         f"{options}"
     )
-    result = (await complete(request.app.state.http, model, prompt, [{"role": "user", "content": payload.prompt}])).strip()
+    answer = await complete(request.app.state.http, model, prompt, [{"role": "user", "content": payload.prompt}])
+    db.add(usage_record(owner, model, answer, settings))
+    await db.commit()
+    result = answer.text.strip()
     return {"action": next((action for action in actions if action == result), None)}
 
 

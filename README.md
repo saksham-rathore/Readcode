@@ -52,7 +52,17 @@ docker compose up --build
 
 Threads retain their messages, task status, and model selection. Configure OpenAI, Anthropic, Google Gemini, Groq, or xAI Grok using the keys and model lists in `backend/.env.example`. For Docker Compose, set the same variables in the shell or the root Compose environment file. Configured models are available to signed-in users. To add a custom endpoint, set `WORKSPACE_AGENTS` to a JSON object mapping a short ID to `label`, `model`, `base_url`, and `api_key`. Set `protocol` to `anthropic` for a Claude Messages endpoint. Different threads can request replies at the same time.
 
+Open **Usage** next to **Sign out** to see provider-reported tokens and estimated USD costs by model for your account. Readcode records successful chat and action-suggestion completions after the usage feature is installed. Set `MODEL_PRICES` in the API environment to map model IDs to `input` and `output` USD rates per million tokens. Estimates use the rates in effect when each request is recorded and use flat rates for cached tokens. Set `DAILY_TOKEN_BUDGET` or `WEEKLY_TOKEN_BUDGET` to display informational budgets for each account. They reset at midnight UTC daily or Monday at midnight UTC, respectively. Provider quotas apply to the API keys shared by the deployment.
+
 Open **Workspace actions** in the workspace header to open the repository website or GitHub Issues, list the selected worktree's files, or inspect Git status and recent commits. With an available model, **Suggest action** proposes one of those actions for you to review. Approve it to run, then optionally add text output to your draft.
+
+### Workspace shortcuts and credentials
+
+Open the shortcuts panel and choose a row or press its letter while the list is focused. **Browser** and **Device** preview a URL in your browser. The site must allow framing. **Terminal**, **Files**, and **Diff** use the selected thread's worktree. **Pull Requests** shows recent public GitHub and GitLab requests and opens them on the Git host. Link a request to the selected thread to find it again under **Linked Pull Requests**. **Side Chat** saves a separate conversation for the selected thread and uses its model selection.
+
+- Set `OPENAI_API_KEY` in `backend/.env` for the default model and Side Chat. You can also set the key and model ID for Anthropic, Gemini, Groq, or xAI using [the environment example](backend/.env.example), then pick that model in the workspace.
+- Browser previews, Git worktree tools, and public pull requests need no API key. Model pricing and token budgets use the optional settings above.
+- Google or GitHub sign-in uses the corresponding OAuth credentials below. For local development with Compose, run `docker compose --env-file backend/.env up --build` to load your backend settings.
 
 Open `/sign-up` to make an email and password account, or `/sign-in` to resume a session. The Next.js server calls FastAPI at `http://127.0.0.1:8000` by default and keeps the session token in an HTTP-only cookie. Set `READCODE_API_URL` on the Next.js server if FastAPI runs elsewhere. Set `READCODE_APP_ORIGIN` to the public HTTPS origin when running behind a reverse proxy.
 

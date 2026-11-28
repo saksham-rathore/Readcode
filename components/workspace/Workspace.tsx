@@ -5,10 +5,16 @@ import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, Magnifying
 import Link from "next/link";
 import { SmileyLogo } from "@/components/ui";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread } from "./api";
-import RepositoryPanel from "./RepositoryPanel";
+import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
+import ModelUsage from "./ModelUsage";
 import ProjectSourcePicker from "./ProjectSourcePicker";
+import ShortcutGuide, { type ShortcutKey } from "./ShortcutGuide";
 import WorkspaceActions from "./WorkspaceActions";
+import WorkspacePreview from "./WorkspacePreview";
+import WorkspacePullRequests from "./WorkspacePullRequests";
+import WorkspaceSideChat from "./WorkspaceSideChat";
+import WorkspaceTerminal from "./WorkspaceTerminal";
 import "./workspace.css";
 
 function MessageContent({ content }: { content: string }) {
@@ -38,13 +44,19 @@ export default function Workspace() {
   const [search, setSearch] = useState("");
   const [showNav, setShowNav] = useState(false);
   const [repoPreference, setRepoPreference] = useState<boolean>();
+  const [repoTab, setRepoTab] = useState<RepositoryTab>("files");
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
+  const [showTerminal, setShowTerminal] = useState(false);
   const messages = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
+  const shortcutsToggle = useRef<HTMLButtonElement>(null);
+  const terminalToggle = useRef<HTMLButtonElement>(null);
   const createdThreadId = useRef("");
 
   const project = projects.find(item => item.id === projectId);
   const thread = threads.find(item => item.id === threadId);
-  const showRepo = repoPreference ?? !thread;
+  const showRepo = !showShortcuts && (repoPreference ?? !thread);
   const history = histories[threadId];
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
@@ -117,8 +129,40 @@ export default function Workspace() {
     setProjects(items => [created, ...items]);
     setThreadId("");
     setProjectId(created.id);
-    setRepoPreference(true);
+    setRepositoryOpen(true);
     setShowNav(false);
+  }
+
+  function setRepositoryOpen(open: boolean) {
+    setShowShortcuts(false);
+    setRepoPreference(open);
+  }
+
+  function openFiles() {
+    setRepoTab("files");
+    setRepositoryOpen(true);
+  }
+
+  function selectSurface(key: ShortcutKey) {
+    switch (key) {
+      case "T":
+        setShowTerminal(true);
+        setShowShortcuts(false);
+        terminalToggle.current?.focus();
+        break;
+      case "F":
+      case "D":
+        setRepoTab(key === "F" ? "files" : "changes");
+        setRepositoryOpen(true);
+        break;
+      default:
+        setActiveSurface(key);
+    }
+  }
+
+  function closeShortcuts() {
+    setShowShortcuts(false);
+    shortcutsToggle.current?.focus();
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -244,8 +288,9 @@ export default function Workspace() {
         )}
         <footer className="workspace-nav-footer">
           <button className="workspace-icon" onClick={signOut} disabled={loggingOut} aria-label="Sign out" title="Sign out"><SignOutIcon size={17} /></button>
+          <ModelUsage portal={shell} />
           {project && <button className="workspace-icon" aria-label="Repository" title="Repository" aria-expanded={showRepo} onClick={() => {
-            setRepoPreference(!showRepo);
+            setRepositoryOpen(!showRepo);
             setShowNav(false);
           }}><GitBranchIcon size={17} /></button>}
         </footer>
@@ -268,7 +313,18 @@ export default function Workspace() {
         <strong className="workspace-location">{thread?.title ?? "New thread"}</strong>
         {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
           portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
-        {project && <button className="workspace-icon workspace-repo-toggle" aria-label="Toggle repository panel" title="Repository tools" aria-expanded={showRepo} onClick={() => setRepoPreference(!showRepo)}><GitBranchIcon size={17} /></button>}
+        <div className="workspace-bar-panels">
+          {project && <button className="workspace-icon workspace-repo-toggle" aria-label="Toggle repository panel" title="Repository tools" aria-expanded={showRepo} onClick={() => setRepositoryOpen(!showRepo)}><GitBranchIcon size={17} /></button>}
+          <button type="button" ref={terminalToggle} className="workspace-icon" aria-label="Toggle terminal panel" title="Terminal" aria-expanded={showTerminal} aria-controls="workspace-terminal" onClick={() => {
+            setShowTerminal(value => !value);
+            setShowNav(false);
+          }}><SidebarSimpleIcon size={18} style={{ rotate: "-90deg" }} /></button>
+          <button type="button" ref={shortcutsToggle} className="workspace-icon" aria-label="Toggle shortcuts panel" title="Shortcuts" aria-expanded={showShortcuts} aria-controls="workspace-shortcuts" onClick={() => {
+            setShowShortcuts(value => !value);
+            setActiveSurface(null);
+            setShowNav(false);
+          }}><SidebarSimpleIcon size={18} style={{ transform: "scaleX(-1)" }} /></button>
+        </div>
       </header>
 
       <div className="workspace-layout">
@@ -298,7 +354,7 @@ export default function Workspace() {
                 setDrafts(items => ({ ...items, [draftId]: value }));
               }} />
               <div className="workspace-composer-tools">
-                {thread && <button className="workspace-icon" type="button" aria-label="Show repository files" title="Show repository files" onClick={() => setRepoPreference(true)}><PaperclipIcon size={17} /></button>}
+                {thread && <button className="workspace-icon" type="button" aria-label="Show repository files" title="Show repository files" onClick={openFiles}><PaperclipIcon size={17} /></button>}
                 <ModelPicker agents={agents} error={modelError} selectedId={agentId} locked={creatingThread || savingTask || Boolean(pending[threadId])} onSelect={id => {
                   if (thread) {
                     if (id !== thread.agent_id) void updateTask(id, thread.task_status);
@@ -317,7 +373,7 @@ export default function Workspace() {
         </section>
 
         {project && <div className="workspace-repo-slot" hidden={!showRepo}>
-          <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} onConnect={updated => {
+          <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} tab={repoTab} onTabChange={setRepoTab} onConnect={updated => {
             setProjects(items => items.map(item => item.id === updated.id ? updated : item));
           }} onAttach={({ path, content }) => {
             if (!addToDraft(`File: ${path}\n\n${content}`)) {
@@ -325,7 +381,22 @@ export default function Workspace() {
             }
           }} />
         </div>}
+        <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)}>
+          {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (
+            <WorkspacePreview key={activeSurface} device={activeSurface === "M"} />
+          )}
+          {showShortcuts && (activeSurface === "P" || activeSurface === "L") && (
+            <WorkspacePullRequests key={`${activeSurface}:${projectId}:${threadId}`} projectId={projectId} threadId={threadId} linked={activeSurface === "L"} />
+          )}
+          {showShortcuts && activeSurface === "S" && (
+            <WorkspaceSideChat key={threadId} threadId={threadId} agentId={agentId} modelAvailable={Boolean(modelAvailable)} />
+          )}
+        </ShortcutGuide>
       </div>
+      <WorkspaceTerminal key={threadId || projectId} open={showTerminal} projectId={projectId} threadId={threadId} onClose={() => {
+        setShowTerminal(false);
+        terminalToggle.current?.focus();
+      }} />
     </main>
   );
 }

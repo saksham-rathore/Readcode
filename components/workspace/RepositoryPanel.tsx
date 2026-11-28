@@ -8,12 +8,15 @@ type Worktree = { imported: boolean; ready: boolean; branch: string | null };
 type FileContent = { path: string; content: string };
 type Changes = { status: string; diff: string };
 type Checkpoint = { id: string; title: string };
+export type RepositoryTab = "files" | "changes" | "checkpoints";
 
-export default function RepositoryPanel({ project, threadId, onConnect, onAttach }: {
+export default function RepositoryPanel({ project, threadId, onConnect, onAttach, tab, onTabChange }: {
   project: Project;
   threadId?: string;
   onConnect: (project: Project) => void;
   onAttach: (file: FileContent) => void;
+  tab: RepositoryTab;
+  onTabChange: (tab: RepositoryTab) => void;
 }) {
   const [worktree, setWorktree] = useState<Worktree>();
   const [files, setFiles] = useState<string[]>([]);
@@ -22,10 +25,10 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
   const [diff, setDiff] = useState<Changes>();
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [target, setTarget] = useState("");
-  const [tab, setTab] = useState<"files" | "changes" | "checkpoints">("files");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [statusAttempt, setStatusAttempt] = useState(0);
+  const [diffAttempt, setDiffAttempt] = useState(0);
   const thread = `threads/${threadId}`;
   const repository = `projects/${project.id}/repository`;
   const statusPath = threadId ? `${thread}/worktree` : repository;
@@ -41,6 +44,20 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
       .catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
     return () => controller.abort();
   }, [project.repository_url, statusPath, statusAttempt, thread]);
+
+  useEffect(() => {
+    if (!worktree?.ready || tab === "files") return;
+    const controller = new AbortController();
+    const load = tab === "changes"
+      ? workspaceRequest<Changes>(`${thread}/diff`, undefined, controller.signal).then(data => {
+        if (!controller.signal.aborted) setDiff(data);
+      })
+      : workspaceRequest<Checkpoint[]>(`${thread}/checkpoints`, undefined, controller.signal).then(data => {
+        if (!controller.signal.aborted) setCheckpoints(data);
+      });
+    load.catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
+    return () => controller.abort();
+  }, [diffAttempt, tab, thread, worktree?.ready]);
 
   async function run(operation: () => Promise<void>) {
     if (busy) return;
@@ -101,12 +118,6 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
     });
   }
 
-  function selectTab(value: typeof tab) {
-    setTab(value);
-    if (value === "changes") void run(async () => setDiff(await workspaceRequest<Changes>(`${thread}/diff`)));
-    if (value === "checkpoints") void run(async () => setCheckpoints(await workspaceRequest<Checkpoint[]>(`${thread}/checkpoints`)));
-  }
-
   function saveCheckpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -126,7 +137,7 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
       setFiles(await workspaceRequest<string[]>(`${thread}/files`));
       setFile(undefined);
       setOriginal(null);
-      setTab("changes");
+      onTabChange("changes");
     });
   }
 
@@ -148,7 +159,7 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
       {threadId && worktree?.imported && !worktree.ready && <button className="workspace-action" disabled={busy} onClick={openWorktree}>{busy ? "Opening…" : "Open thread worktree"}</button>}
       {worktree?.ready && <>
         <div className="workspace-repo-tabs" aria-label="Worktree views">
-          {(["files", "changes", "checkpoints"] as const).map(value => <button key={value} aria-pressed={tab === value} disabled={busy} onClick={() => selectTab(value)}>{value}</button>)}
+          {(["files", "changes", "checkpoints"] as const).map(value => <button key={value} aria-pressed={tab === value} disabled={busy} onClick={() => onTabChange(value)}>{value}</button>)}
         </div>
         {tab === "files" && <div className="workspace-stack">
           <label>Open file<select value={files.includes(file?.path ?? "") ? file?.path : ""} disabled={busy} onChange={event => read(event.target.value)}>
@@ -167,7 +178,7 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
           </form>}
         </div>}
         {tab === "changes" && <div className="workspace-stack">
-          <button className="workspace-quiet" disabled={busy} onClick={() => selectTab("changes")}>Refresh changes</button>
+          <button className="workspace-quiet" disabled={busy} onClick={() => setDiffAttempt(attempt => attempt + 1)}>Refresh changes</button>
           {diff && (diff.status ? <><pre className="workspace-diff">{diff.status}</pre><pre className="workspace-diff">{diff.diff || "No tracked changes to compare. New files are listed above."}</pre></> : <p className="workspace-muted">No changes in this worktree.</p>)}
         </div>}
         {tab === "checkpoints" && <div className="workspace-stack">

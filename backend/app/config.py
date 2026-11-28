@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel, Field, HttpUrl, SecretStr
+from pydantic import BaseModel, Field, HttpUrl, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,11 @@ class WorkspaceAgent(BaseModel):
     base_url: HttpUrl
     api_key: SecretStr
     protocol: Literal["openai", "anthropic"] = "openai"
+
+
+class ModelPrice(BaseModel):
+    input: float = Field(ge=0, le=1_000_000)
+    output: float = Field(ge=0, le=1_000_000)
 
 
 class Settings(BaseSettings):
@@ -33,6 +38,9 @@ class Settings(BaseSettings):
     trusted_hosts: str = "localhost,127.0.0.1"
     workspace_dir: str = "./data/workspaces"
     workspace_agents: dict[str, WorkspaceAgent] = Field(default_factory=dict)
+    model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
+    daily_token_budget: PositiveInt | None = None
+    weekly_token_budget: PositiveInt | None = None
     oauth_app_origin: str = "http://localhost:3000"
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")
