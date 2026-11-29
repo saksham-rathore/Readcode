@@ -12,6 +12,7 @@ class PullRequest(BaseModel):
     title: str
     state: str
     url: str
+    updated_at: str | None = None
 
 
 def pull_request_urls(repository_url: str | None) -> tuple[str, str, str]:
@@ -49,6 +50,7 @@ async def fetch_pull_requests(client: httpx.AsyncClient, repository_url: str | N
                 number=row[number_key], title=row["title"],
                 state="merged" if row.get("merged_at") else row["state"],
                 url=f"{web}/{int(row[number_key])}",
+                updated_at=row.get("updated_at"),
             )
             for row in ([data] if number is not None else data)
         ]

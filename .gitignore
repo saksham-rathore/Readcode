@@ -19,6 +19,9 @@
 
 # production
 /build
+/desktop/node_modules/
+/desktop/dist/
+/desktop/generated/
 
 # misc
 .DS_Store

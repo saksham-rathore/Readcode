@@ -1,0 +1,31 @@
+{
+  "name": "readcode-desktop",
+  "productName": "Readcode",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Readcode desktop workspace and Universal Notch",
+  "author": "Readcode",
+  "main": "main.cjs",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "start": "node build.cjs dev",
+    "package": "node build.cjs package",
+    "test": "node --test placement.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.readcode.desktop",
+    "files": ["main.cjs", "placement.cjs", "preload.cjs", "workspace-preload.cjs", "generated/release.json", "assets/readcode.png"],
+    "win": { "target": ["nsis"], "icon": "assets/readcode.png" },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "assets/readcode.png",
+      "minimumSystemVersion": "13.0",
+      "extendInfo": { "NSPrefersDisplaySafeAreaCompatibilityMode": false },
+      "extraResources": [{ "from": "generated/notch-geometry", "to": "notch-geometry" }]
+    }
+  }
+}

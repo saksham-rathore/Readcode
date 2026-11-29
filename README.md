@@ -82,6 +82,20 @@ API clients can send the token from sign-in or sign-up as `Authorization: Bearer
 
 An account created with a provider signs in with that provider. If the email is already registered with another method, users are prompted to use their original method.
 
+## Universal Notch desktop app
+
+1. Start Next.js and FastAPI as above. Run `alembic upgrade head` on the backend database for the account-scoped activity feed and approval records.
+2. On Windows or macOS 13+, run `npm ci --prefix desktop` and `npm run start --prefix desktop` from the repository root. macOS development requires Xcode Command Line Tools. The development shell opens `http://localhost:3000` by default. For another deployment, set `READCODE_DESKTOP_ORIGIN` to its HTTPS origin.
+3. Sign in to Readcode in the desktop workspace. Click **Open Notch** in the top-right toolbar to hide the main window and open the notch with your current project and thread. Send a prompt there, or choose **Return to Readcode** to restore the window. The notch hides while the workspace is focused. Click the notch to expand it and press Escape to collapse it.
+
+Windows creates a transparent floating window centered in the active workspace monitor's work area. The macOS geometry helper reads AppKit's screen safe area and the unobscured rectangles beside the camera housing. On a matching screen, a narrow, click-through window aligns to the camera housing and the controls sit flush against its lower edge. If macOS constrains the narrow window below the menu bar, the shell hides it and keeps the controls anchored to that edge. Without valid housing geometry, the shell uses the available work area for a floating fallback. [Apple AppKit screen geometry](https://developer.apple.com/documentation/appkit/nsscreen/visibleframe) · [Electron window bounds](https://www.electronjs.org/docs/latest/api/browser-window#winsetboundsbounds-animate)
+
+The notch can start a workspace model request, show actual running and finished requests, change the model selected for a thread's next request, open a thread, approve or reject persisted workspace suggestions, and show public GitHub or GitLab pull request changes and published CI checks. Feed updates are polled. Model progress is indeterminate while the provider responds. Terminal activity covers the existing Git status and recent-commit action. The current backend lacks a resumable agent runtime and a personal GitHub notifications connection, so pause and resume and personal notifications require those integrations.
+
+To build installers, set `READCODE_DESKTOP_ORIGIN` to the production HTTPS origin and run `npm run package --prefix desktop` on the target OS. Output goes to `desktop/dist`. Provide the release signing credentials to electron-builder for distribution, including Apple notarization credentials for macOS. The origin is embedded in the installer, so users only need to sign in. Email sign-in uses the existing desktop workspace flow. OAuth providers that require a system browser need a separate desktop sign-in handoff. [Electron distribution](https://www.electronjs.org/docs/latest/tutorial/application-distribution) · [Google OAuth browser policy](https://developers.google.com/identity/protocols/oauth2/policies)
+
+Run `npm test --prefix desktop` for window placement tests. Release verification also needs a Windows multi-monitor setup and a physical notched MacBook to check focus, window layering, Spaces, and menu bar behavior.
+
 ## Scaling path
 
 The API is stateless between requests, uses async I/O, bounded Postgres connection pools, shared Redis counters, and externalized conversation state. Run multiple API replicas behind a load balancer and size each replica's DB pool against the Postgres connection budget. The current pool is 20 connections plus 10 overflow per process. Keep model calls outside database transactions and move repository cloning/indexing into a durable worker queue before enabling it for users. A 1,000-user target needs load testing against the selected model provider, database, and deployment limits; this starter does not claim a measured capacity yet.

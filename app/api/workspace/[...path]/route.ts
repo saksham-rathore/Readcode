@@ -3,11 +3,12 @@ import { appOrigin, noStore, sessionAuthorization } from "@/lib/account-server";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const reviewRoute = `threads/${uuid}/pull-requests/[1-9][0-9]{0,9}/review`;
+const checksRoute = `projects/${uuid}/pull-requests/[1-9][0-9]{0,9}/checks`;
 const readRoutes = new RegExp(
-  `^(agents|usage|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute})$`,
+  `^(agents|usage|activity|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(project-sources|projects|chat|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:task|worktree|file|checkpoints|restore|pull-requests|side-chat)|${reviewRoute})$`,
+  `^(project-sources|projects|chat|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|restore|pull-requests|side-chat)|${reviewRoute})$`,
 );
 
 function error(message: string, status: number) {

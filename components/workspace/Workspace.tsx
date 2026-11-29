@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { SmileyLogo } from "@/components/ui";
-import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread } from "./api";
+import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
 import ModelUsage from "./ModelUsage";
@@ -20,6 +20,15 @@ import "./workspace.css";
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 type Theme = "light" | "dark";
+
+declare global {
+  interface Window {
+    readcodeDesktop?: { openNotch: (project?: string, thread?: string) => Promise<boolean> };
+  }
+}
+
+const subscribeToDesktop = () => () => {};
+const getDesktopBridge = () => window.readcodeDesktop;
 
 function currentTheme(): Theme {
   try {
@@ -51,6 +60,7 @@ export default function Workspace() {
   const [histories, setHistories] = useState<Record<string, History>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
@@ -68,6 +78,7 @@ export default function Workspace() {
   const [showTerminal, setShowTerminal] = useState(false);
   const [theme, setTheme] = useState<Theme>();
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
+  const desktop = useSyncExternalStore(subscribeToDesktop, getDesktopBridge, () => undefined);
   const preferredTheme = theme ?? browserTheme;
   const dark = preferredTheme === "dark";
   const messages = useRef<HTMLDivElement>(null);
@@ -87,9 +98,10 @@ export default function Workspace() {
   const visibleThreads = threads.filter(item =>
     item.project_id === projectId && item.title.toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const workingThreads = visibleThreads.filter(item => pending[item.id] || item.task_status === "in_progress");
-  const openThreads = visibleThreads.filter(item => !pending[item.id] && item.task_status === "open");
-  const settledThreads = visibleThreads.filter(item => !pending[item.id] && item.task_status === "done");
+  const replying = (id: string) => pending[id] || remoteRuns.includes(id);
+  const workingThreads = visibleThreads.filter(item => replying(item.id) || item.task_status === "in_progress");
+  const openThreads = visibleThreads.filter(item => !replying(item.id) && item.task_status === "open");
+  const settledThreads = visibleThreads.filter(item => !replying(item.id) && item.task_status === "done");
 
   useEffect(() => {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
@@ -101,7 +113,13 @@ export default function Workspace() {
       .then(items => {
         if (controller.signal.aborted) return;
         setProjects(items);
-        setProjectId(items[0]?.id ?? "");
+        const params = new URLSearchParams(window.location.search);
+        const requested = items.find(item => item.id === params.get("project"));
+        setProjectId(requested?.id ?? items[0]?.id ?? "");
+        const requestedThread = params.get("thread");
+        if (requested && requestedThread && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(requestedThread)) {
+          setThreadId(requestedThread);
+        }
       })
       .catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -118,14 +136,41 @@ export default function Workspace() {
   useEffect(() => {
     if (!projectId) return;
     const controller = new AbortController();
-    workspaceRequest<Thread[]>(`projects/${projectId}/threads`, undefined, controller.signal)
-      .then(items => {
-        if (controller.signal.aborted) return;
-        setThreads(current => [...current.filter(item => !items.some(loaded => loaded.id === item.id)), ...items]);
-      })
-      .catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
-    return () => controller.abort();
+    let timer: ReturnType<typeof setTimeout>;
+    async function load(initial = false) {
+      try {
+        if (!initial && document.hidden) return;
+        const items = await workspaceRequest<Thread[]>(`projects/${projectId}/threads`, undefined, controller.signal);
+        if (!controller.signal.aborted) setThreads(current => [...current.filter(item => !items.some(loaded => loaded.id === item.id)), ...items]);
+      } catch (error) {
+        if (initial && !controller.signal.aborted) setNotice((error as Error).message);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(load, 8000);
+      }
+    }
+    void load(true);
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [projectId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        if (document.hidden) return;
+        const items = await workspaceRequest<WorkspaceActivity[]>("activity", undefined, controller.signal);
+        if (!controller.signal.aborted) setRemoteRuns(items.flatMap(item =>
+          item.kind === "agent" && item.status === "running" && item.thread_id ? [item.thread_id] : [],
+        ));
+      } catch {
+        if (!controller.signal.aborted) setRemoteRuns([]);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(load, 5000);
+      }
+    }
+    void load();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, []);
 
   useEffect(() => {
     if (!threadId) return;
@@ -144,6 +189,28 @@ export default function Workspace() {
         if (!controller.signal.aborted) setChatErrors(current => ({ ...current, [threadId]: error.message }));
       });
     return () => controller.abort();
+  }, [threadId]);
+
+  useEffect(() => {
+    if (!threadId) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        if (document.hidden) return;
+        const result = await workspaceRequest<History>(`threads/${threadId}`, undefined, controller.signal);
+        if (!controller.signal.aborted) setHistories(current => {
+          const previous = current[threadId];
+          return previous?.messages.at(-1)?.id === result.messages.at(-1)?.id ? current : { ...current, [threadId]: result };
+        });
+      } catch {
+        // Keep the most recent successful history visible while offline.
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 8000);
+      }
+    }
+    timer = setTimeout(refresh, 8000);
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [threadId]);
 
   function addProject(created: Project) {
@@ -258,7 +325,7 @@ export default function Workspace() {
             >
               <span className="workspace-thread-meta">
                 <span className="workspace-thread-project"><FolderSimpleIcon size={14} /> {project?.name}</span>
-                {pending[item.id] && <span className="workspace-thread-running" role="status">Reply in progress</span>}
+                {replying(item.id) && <span className="workspace-thread-running" role="status">Reply in progress</span>}
               </span>
               <strong>{item.title}</strong>
             </button>
@@ -337,6 +404,12 @@ export default function Workspace() {
         {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
           portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
         <div className="workspace-bar-panels">
+          {desktop && <button type="button" className="workspace-icon workspace-notch-toggle" aria-label="Open Notch" title="Open Notch"
+            onClick={() => void desktop.openNotch(projectId || undefined, threadId || undefined).then(opened => {
+              if (!opened) setNotice("Universal Notch is still starting. Try again in a moment.");
+            }).catch(() => setNotice("Could not open Universal Notch."))}>
+            <PictureInPictureIcon size={17} /><span>Open Notch</span>
+          </button>}
           <button type="button" className="workspace-icon workspace-theme-toggle" aria-label="Dark mode" aria-pressed={dark}
             title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => {
               const nextTheme = dark ? "light" : "dark";

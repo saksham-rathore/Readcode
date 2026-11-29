@@ -79,6 +79,22 @@ class LinkedPullRequest(Base):
     title: Mapped[str] = mapped_column(Text)
 
 
+class WorkspaceActivity(Base):
+    __tablename__ = "workspace_activity"
+    __table_args__ = (Index("ix_workspace_activity_owner_started", "owner_id", "started_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    owner_id: Mapped[str] = mapped_column(String(128))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    thread_id: Mapped[str | None] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    agent_id: Mapped[str | None] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))
+    label: Mapped[str] = mapped_column(String(180))
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class ModelUsage(Base):
     __tablename__ = "model_usage"
     __table_args__ = (Index("ix_model_usage_owner_created", "owner_id", "created_at"),)

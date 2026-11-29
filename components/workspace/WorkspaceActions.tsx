@@ -14,6 +14,7 @@ const actions = {
 
 type Action = keyof typeof actions;
 type Result = { url: string | null; output: string | null };
+type Proposal = { action: Action; approval_id: string };
 
 export default function WorkspaceActions({
   project, threadId, portal, agentId, modelAvailable, onAttach,
@@ -26,7 +27,7 @@ export default function WorkspaceActions({
   onAttach: (text: string) => boolean;
 }) {
   const [request, setRequest] = useState("");
-  const [proposal, setProposal] = useState<Action | null>(null);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
   const [result, setResult] = useState<{ action: Action; data: Result }>();
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -42,10 +43,10 @@ export default function WorkspaceActions({
     setProposal(null);
     setResult(undefined);
     try {
-      const response = await workspaceRequest<{ action: Action | null }>(`${endpoint}/action-suggestions`, {
+      const response = await workspaceRequest<Proposal | { action: null; approval_id: null }>(`${endpoint}/action-suggestions`, {
         agent_id: agentId, thread_id: threadId || null, prompt: request.trim(),
       });
-      if (response.action) setProposal(response.action);
+      if (response.action) setProposal(response);
       else setNotice("No available workspace action matches this request.");
     } catch (problem) {
       setError((problem as Error).message);
@@ -64,6 +65,23 @@ export default function WorkspaceActions({
     try {
       const data = await workspaceRequest<Result>(`${endpoint}/actions`, { action, thread_id: threadId || null });
       setResult({ action, data });
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  async function decide(approved: boolean) {
+    if (!proposal || busy) return;
+    setBusy("run");
+    setError("");
+    setNotice("");
+    setResult(undefined);
+    try {
+      const data = await workspaceRequest<Result>(`activity/${proposal.approval_id}/decision`, { approved });
+      if (approved) setResult({ action: proposal.action, data });
+      setProposal(null);
     } catch (problem) {
       setError((problem as Error).message);
     } finally {
@@ -109,10 +127,10 @@ export default function WorkspaceActions({
               </button>
             </form>
             {proposal && <div className="workspace-stack workspace-action-review">
-              <div><strong>Approve AI suggestion</strong><p>{actions[proposal].description}</p></div>
+              <div><strong>Approve AI suggestion</strong><p>{actions[proposal.action].description}</p></div>
               <div className="workspace-inline">
-                <button className="workspace-action" onClick={() => void run(proposal)}>Approve and run</button>
-                <button className="workspace-quiet" onClick={() => setProposal(null)}>Dismiss</button>
+                <button className="workspace-action" disabled={Boolean(busy)} onClick={() => void decide(true)}>Approve and run</button>
+                <button className="workspace-quiet" disabled={Boolean(busy)} onClick={() => void decide(false)}>Reject</button>
               </div>
             </div>}
             {busy === "run" && <p role="status">Running action…</p>}

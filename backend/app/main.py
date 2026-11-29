@@ -13,12 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .auth import ACCOUNT_OWNER_PREFIX, Bearer, Database, authenticated_session, router as auth_router
 from .oauth import router as oauth_router
 from .workspace import ProjectAccess, action_repository, router as workspace_router
-from .workspace_actions import ACTION_DESCRIPTIONS, Action, ActionSuggestion, available_actions
+from .workspace_actions import ACTION_DESCRIPTIONS, ActionSuggestion, available_actions
+from .workspace_activity import record_activity
 from .config import get_settings
 from .database import Base, engine, get_session
 from .model_providers import complete, get_model
 from .model_usage import usage_record
-from .models import Conversation, ConversationTask, Message, Project
+from .models import Conversation, ConversationTask, Message, Project, WorkspaceActivity
 from .schemas import ChatRequest, ChatResponse, ProjectCreate, ProjectRead
 
 settings = get_settings()
@@ -127,26 +128,22 @@ async def chat(payload: ChatRequest, request: Request, owner_id: str = Depends(r
 
     prior = await session.scalars(select(Message).where(Message.conversation_id == conversation.id).order_by(desc(Message.created_at)).limit(20))
     history = [{"role": row.role, "content": row.content} for row in reversed(prior.all())]
-    # Release the database connection before waiting on the model provider. A slow provider
-    # must not pin one of the API process's bounded Postgres connections.
-    await session.commit()
     system_prompt = "You are a careful coding assistant. Give practical, concise answers. When writing code, use fenced code blocks and explain where files belong. Be honest about what you have not inspected."
     if project:
         system_prompt += f" The active project is {project.name}. Repository URL: {project.repository_url or 'not connected'}; repository files have not been indexed yet."
-    answer = await complete(request.app.state.http, model, system_prompt, [*history, {"role": "user", "content": payload.prompt}])
-
-    session.add(Message(conversation_id=conversation.id, role="user", content=payload.prompt))
-    session.add(Message(conversation_id=conversation.id, role="assistant", content=answer.text))
-    session.add(usage_record(owner_id, model, answer, settings))
-    conversation.updated_at = datetime.now(timezone.utc)
-    await session.commit()
+    async with record_activity(session, owner_id, conversation.project_id, conversation.id, agent_id, "agent", conversation.title):
+        answer = await complete(request.app.state.http, model, system_prompt, [*history, {"role": "user", "content": payload.prompt}])
+        session.add(Message(conversation_id=conversation.id, role="user", content=payload.prompt))
+        session.add(Message(conversation_id=conversation.id, role="assistant", content=answer.text))
+        session.add(usage_record(owner_id, model, answer, settings))
+        conversation.updated_at = datetime.now(timezone.utc)
     return ChatResponse(conversation_id=conversation.id, answer=answer.text, model=model.model)
 
 
 @app.post("/v1/workspace/projects/{project_id}/action-suggestions")
 async def suggest_workspace_action(
     payload: ActionSuggestion, request: Request, project: ProjectAccess, db: Database, owner: str = Depends(rate_limit),
-) -> dict[str, Action | None]:
+) -> dict[str, str | None]:
     repo = await action_repository(payload.thread_id, project, owner, db)
     actions = available_actions(project.repository_url, repo)
     if not actions:
@@ -159,11 +156,20 @@ async def suggest_workspace_action(
         "or reply none when no action matches. Do not execute anything or supply arguments. Available actions:\n"
         f"{options}"
     )
-    answer = await complete(request.app.state.http, model, prompt, [{"role": "user", "content": payload.prompt}])
-    db.add(usage_record(owner, model, answer, settings))
-    await db.commit()
-    result = answer.text.strip()
-    return {"action": next((action for action in actions if action == result), None)}
+    thread_id = str(payload.thread_id) if payload.thread_id else None
+    async with record_activity(db, owner, project.id, thread_id, payload.agent_id, "suggestion", "Suggest a workspace action"):
+        answer = await complete(request.app.state.http, model, prompt, [{"role": "user", "content": payload.prompt}])
+        db.add(usage_record(owner, model, answer, settings))
+        result = answer.text.strip()
+        action = next((action for action in actions if action == result), None)
+        approval = None
+        if action:
+            approval = WorkspaceActivity(
+                owner_id=owner, project_id=project.id, thread_id=thread_id,
+                agent_id=payload.agent_id, kind="approval", label=action, status="pending",
+            )
+            db.add(approval)
+    return {"action": action, "approval_id": approval.id if approval else None}
 
 
 @app.exception_handler(Exception)
