@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { appOrigin, noStore, sessionAuthorization } from "@/lib/account-server";
 
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const reviewRoute = `threads/${uuid}/pull-requests/[1-9][0-9]{0,9}/review`;
 const readRoutes = new RegExp(
-  `^(agents|usage|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?)$`,
+  `^(agents|usage|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(project-sources|projects|chat|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:task|worktree|file|checkpoints|restore|pull-requests|side-chat))$`,
+  `^(project-sources|projects|chat|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:task|worktree|file|checkpoints|restore|pull-requests|side-chat)|${reviewRoute})$`,
 );
 
 function error(message: string, status: number) {

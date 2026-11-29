@@ -39,20 +39,17 @@ const workspaceFeatures = [
   { shape: "star", title: "Plan the next change", description: "Think through the work before you start building." },
 ] satisfies { shape: AgentShape; title: string; description: string }[];
 
-export default function AccountScreen({ mode }: { mode: "sign-in" | "sign-up" }) {
+export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | "sign-up"; oauthError?: string }) {
   const signingUp = mode === "sign-up";
   const [account, setAccount] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() => oauthErrors.get(oauthError ?? "") ?? "");
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const oauthError = url.searchParams.get("oauth");
-    if (oauthError) {
-      const text = oauthErrors.get(oauthError);
-      if (text) setMessage(text);
+    if (url.searchParams.has("oauth")) {
       url.searchParams.delete("oauth");
       window.history.replaceState(window.history.state, "", url);
     }

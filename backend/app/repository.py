@@ -40,7 +40,7 @@ def public_clone_url(value: str | None) -> str:
     return f"https://{host}/{namespace}/{name}.git"
 
 
-def run_git(directory: Path, *arguments: str, timeout: int = 20) -> str:
+def run_git(directory: Path, *arguments: str, timeout: int = 20, allowed_codes: tuple[int, ...] = (0,)) -> str:
     env = {key: value for key, value in os.environ.items() if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_LITERAL_PATHSPECS": "1"})
     command = [
@@ -58,7 +58,7 @@ def run_git(directory: Path, *arguments: str, timeout: int = 20) -> str:
         raise HTTPException(503, "Install Git on the backend host to use repository tools.") from None
     except subprocess.TimeoutExpired:
         raise HTTPException(504, "Git timed out. Try again in a moment.") from None
-    if result.returncode:
+    if result.returncode not in allowed_codes:
         raise HTTPException(409, "Git could not complete this operation. Check the repository and try again.")
     if len(output) > OUTPUT_LIMIT:
         raise HTTPException(413, "This Git result is too large to show in Readcode.")

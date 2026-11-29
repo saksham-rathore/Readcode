@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, NotePencilIcon, PaperclipIcon, SidebarSimpleIcon, SignOutIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { SmileyLogo } from "@/components/ui";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread } from "./api";
@@ -16,6 +16,24 @@ import WorkspacePullRequests from "./WorkspacePullRequests";
 import WorkspaceSideChat from "./WorkspaceSideChat";
 import WorkspaceTerminal from "./WorkspaceTerminal";
 import "./workspace.css";
+
+const themeKey = "readcode.workspace.theme";
+const darkPreference = "(prefers-color-scheme: dark)";
+type Theme = "light" | "dark";
+
+function currentTheme(): Theme {
+  try {
+    const value = localStorage.getItem(themeKey);
+    if (value === "light" || value === "dark") return value;
+  } catch { /* Fall back to the system theme. */ }
+  return window.matchMedia(darkPreference).matches ? "dark" : "light";
+}
+
+function subscribeToSystemTheme(listener: () => void) {
+  const media = window.matchMedia(darkPreference);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
 
 function MessageContent({ content }: { content: string }) {
   return <div>{content.split(/```[^\n]*\n([\s\S]*?)```/g).map((part, index) => (
@@ -48,6 +66,10 @@ export default function Workspace() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
   const [showTerminal, setShowTerminal] = useState(false);
+  const [theme, setTheme] = useState<Theme>();
+  const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
+  const preferredTheme = theme ?? browserTheme;
+  const dark = preferredTheme === "dark";
   const messages = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLElement>(null);
   const shortcutsToggle = useRef<HTMLButtonElement>(null);
@@ -256,7 +278,7 @@ export default function Workspace() {
   }
 
   return (
-    <main className="workspace-shell" ref={shell}>
+    <main className="workspace-shell" data-theme={preferredTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
         <Link className="workspace-brand" href="/"><SmileyLogo width={19} height={19} /> Readcode</Link>
         <div className="workspace-sidebar-tools">
@@ -296,6 +318,7 @@ export default function Workspace() {
         </footer>
       </aside>
 
+      <div className="workspace-frame">
       <header className="workspace-bar">
         <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
         <label className="workspace-project-select">
@@ -314,6 +337,12 @@ export default function Workspace() {
         {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
           portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
         <div className="workspace-bar-panels">
+          <button type="button" className="workspace-icon workspace-theme-toggle" aria-label="Dark mode" aria-pressed={dark}
+            title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => {
+              const nextTheme = dark ? "light" : "dark";
+              setTheme(nextTheme);
+              try { localStorage.setItem(themeKey, nextTheme); } catch { /* Keep the choice for this visit. */ }
+            }}>{dark ? <SunIcon size={17} /> : <MoonIcon size={17} />}</button>
           {project && <button className="workspace-icon workspace-repo-toggle" aria-label="Toggle repository panel" title="Repository tools" aria-expanded={showRepo} onClick={() => setRepositoryOpen(!showRepo)}><GitBranchIcon size={17} /></button>}
           <button type="button" ref={terminalToggle} className="workspace-icon" aria-label="Toggle terminal panel" title="Terminal" aria-expanded={showTerminal} aria-controls="workspace-terminal" onClick={() => {
             setShowTerminal(value => !value);
@@ -386,7 +415,8 @@ export default function Workspace() {
             <WorkspacePreview key={activeSurface} device={activeSurface === "M"} />
           )}
           {showShortcuts && (activeSurface === "P" || activeSurface === "L") && (
-            <WorkspacePullRequests key={`${activeSurface}:${projectId}:${threadId}`} projectId={projectId} threadId={threadId} linked={activeSurface === "L"} />
+            <WorkspacePullRequests key={`${activeSurface}:${projectId}:${threadId}`} projectId={projectId} threadId={threadId}
+              linked={activeSurface === "L"} modelAvailable={Boolean(modelAvailable)} />
           )}
           {showShortcuts && activeSurface === "S" && (
             <WorkspaceSideChat key={threadId} threadId={threadId} agentId={agentId} modelAvailable={Boolean(modelAvailable)} />
@@ -397,6 +427,7 @@ export default function Workspace() {
         setShowTerminal(false);
         terminalToggle.current?.focus();
       }} />
+      </div>
     </main>
   );
 }

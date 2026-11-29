@@ -1,13 +1,20 @@
 import { useEffect, useState } from "react";
 import { workspaceRequest } from "./api";
+import AdvancedPullRequestReview from "./AdvancedPullRequestReview";
 
 type PullRequest = { number: number; title: string; state: string; url: string };
 
-export default function WorkspacePullRequests({ projectId, threadId, linked }: { projectId: string; threadId: string; linked: boolean }) {
+export default function WorkspacePullRequests({ projectId, threadId, linked, modelAvailable }: {
+  projectId: string;
+  threadId: string;
+  linked: boolean;
+  modelAvailable: boolean;
+}) {
   const [items, setItems] = useState<PullRequest[] | null>(null);
   const [linkedNumbers, setLinkedNumbers] = useState<number[]>([]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<number | null>(null);
+  const [reviewNumber, setReviewNumber] = useState<number | null>(null);
   const threadPath = threadId ? `threads/${threadId}/pull-requests` : "";
   const path = linked ? threadPath : projectId ? `projects/${projectId}/pull-requests` : "";
 
@@ -52,8 +59,14 @@ export default function WorkspacePullRequests({ projectId, threadId, linked }: {
         return <article className="workspace-pull" key={item.number}>
           <a href={item.url} target="_blank" rel="noopener noreferrer">#{item.number} {item.title} ↗</a>
           {!linked && <small>{item.state}</small>}
+          {threadPath && <button type="button" className="workspace-quiet" aria-expanded={reviewNumber === item.number}
+            onClick={() => setReviewNumber(reviewNumber === item.number ? null : item.number)}>
+            {reviewNumber === item.number ? "Close review" : "Advanced PR Review"}
+          </button>}
           {threadPath && <button type="button" className="workspace-quiet" disabled={pending !== null}
             onClick={() => void changeLink(item.number, !isLinked)}>{isLinked ? "Unlink from thread" : "Link to thread"}</button>}
+          {reviewNumber === item.number && <AdvancedPullRequestReview path={`${threadPath}/${item.number}/review`}
+            modelAvailable={modelAvailable} github={new URL(item.url).hostname === "github.com"} />}
         </article>;
       })}
     </div>
