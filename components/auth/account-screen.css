@@ -159,6 +159,8 @@
 .account-primary::before { content: ""; }
 .account-primary:hover { background: var(--color-8); }
 .account-primary:disabled { background: color-mix(in srgb, var(--color-5) 44%, var(--color-6)); cursor: wait; }
+.account-secondary { width: 100%; border: 1px solid var(--color-6); background: transparent; color: var(--account-ink); }
+.account-secondary:hover, .account-secondary:disabled { background: var(--color-6); }
 .account-sign-out { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--color-5); font-weight: 500; }
 .account-sign-out:hover { background: var(--color-6); }
 .account-page :where(a, button, input):focus-visible { outline: 2px solid var(--color-5); outline-offset: 3px; }

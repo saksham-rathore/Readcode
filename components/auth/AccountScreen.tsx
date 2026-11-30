@@ -8,12 +8,14 @@ import {
   EnvelopeSimpleIcon,
   EyeIcon,
   EyeSlashIcon,
+  PictureInPictureIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import Image from "next/image";
 import Link from "next/link";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ReadcodeLogo } from "@/components/ui";
+import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import "./account-screen.css";
 
 type Account = { email: string };
@@ -41,9 +43,11 @@ const workspaceFeatures = [
 
 export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | "sign-up"; oauthError?: string }) {
   const signingUp = mode === "sign-up";
+  const desktop = useReadcodeDesktop();
   const [account, setAccount] = useState<Account | null>(null);
   const [checking, setChecking] = useState(true);
   const [pending, setPending] = useState(false);
+  const [openingNotch, setOpeningNotch] = useState(false);
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState(() => oauthErrors.get(oauthError ?? "") ?? "");
 
@@ -94,6 +98,19 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
     }
   }
 
+  async function openNotch() {
+    if (!desktop) return;
+    setOpeningNotch(true);
+    setMessage("");
+    try {
+      if (!await desktop.openNotch()) setMessage("Universal Notch is still starting. Try again in a moment.");
+    } catch {
+      setMessage("Could not open Universal Notch. Try again.");
+    } finally {
+      setOpeningNotch(false);
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!checking && !pending) void changeSession("POST", new FormData(event.currentTarget));
@@ -132,10 +149,23 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
               <span className="account-heading-icon"><CheckCircleIcon size={24} weight="duotone" aria-hidden="true" /></span>
               <h1 id="account-title">you’re signed in.</h1>
               <p className="account-intro">Signed in as <strong className="account-email">{account.email}</strong>.</p>
-              <Link href="/workspace" className="account-primary">
+              <Link
+                href="/workspace"
+                prefetch={false}
+                className="account-primary"
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  window.location.assign("/workspace");
+                }}
+              >
                 Open workspace <ArrowRightIcon size={17} aria-hidden="true" />
               </Link>
-              <button type="button" className="account-sign-out" disabled={pending} onClick={() => void changeSession("DELETE")}>
+              {desktop && (
+                <button type="button" className="account-primary account-secondary" disabled={pending || openingNotch} onClick={() => void openNotch()}>
+                  {openingNotch ? "Opening Notch…" : "Open Notch"} <PictureInPictureIcon size={17} aria-hidden="true" />
+                </button>
+              )}
+              <button type="button" className="account-sign-out" disabled={pending || openingNotch} onClick={() => void changeSession("DELETE")}>
                 {pending ? "Signing out…" : "Sign out"}
               </button>
             </>

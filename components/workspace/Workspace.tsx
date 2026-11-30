@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { ReadcodeLogo } from "@/components/ui";
+import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
@@ -20,15 +21,6 @@ import "./workspace.css";
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 type Theme = "light" | "dark";
-
-declare global {
-  interface Window {
-    readcodeDesktop?: { openNotch: (project?: string, thread?: string) => Promise<boolean> };
-  }
-}
-
-const subscribeToDesktop = () => () => {};
-const getDesktopBridge = () => window.readcodeDesktop;
 
 function currentTheme(): Theme {
   try {
@@ -78,7 +70,7 @@ export default function Workspace() {
   const [showTerminal, setShowTerminal] = useState(false);
   const [theme, setTheme] = useState<Theme>();
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
-  const desktop = useSyncExternalStore(subscribeToDesktop, getDesktopBridge, () => undefined);
+  const desktop = useReadcodeDesktop();
   const preferredTheme = theme ?? browserTheme;
   const dark = preferredTheme === "dark";
   const messages = useRef<HTMLDivElement>(null);

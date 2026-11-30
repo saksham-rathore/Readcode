@@ -50,7 +50,7 @@ function secureWindow(window, overlay) {
   contents.on("will-attach-webview", event => event.preventDefault());
 }
 
-function openWorkspace(project, thread) {
+function openWorkspace(project, thread, navigateToWorkspace = false) {
   if ((project != null && (typeof project !== "string" || !uuid.test(project))) ||
       (thread != null && (typeof thread !== "string" || !uuid.test(thread)))) return;
   if (!workspace || workspace.isDestroyed()) {
@@ -75,7 +75,10 @@ function openWorkspace(project, thread) {
     if (workspace.isMinimized()) workspace.restore();
     workspace.show();
     workspace.focus();
-    if (!project && (!workspaceNeedsReload || workspace.webContents.isLoadingMainFrame())) return;
+    const current = URL.parse(workspace.webContents.getURL());
+    const onWorkspace = current?.origin === origin && current.pathname === "/workspace";
+    if (!project && (workspace.webContents.isLoadingMainFrame() ||
+        (!workspaceNeedsReload && (!navigateToWorkspace || onWorkspace)))) return;
   }
   const window = workspace;
   const target = new URL("/workspace", origin);
@@ -275,7 +278,7 @@ function mountNotch() {
     if (authorize(event)) {
       expanded = false;
       reposition();
-      openWorkspace(project, thread);
+      openWorkspace(project, thread, true);
     }
   });
   return refreshDisplays().then(loadNotchPage);
@@ -299,14 +302,19 @@ else {
       if (!workspace || workspace.isDestroyed() || event.sender !== workspace.webContents ||
           event.senderFrame !== workspace.webContents.mainFrame) return false;
       const sender = URL.parse(event.senderFrame.url);
-      return sender?.origin === origin && sender.pathname === "/workspace" && openNotchFromWorkspace(project, thread);
+      if (sender?.origin !== origin) return false;
+      if (sender.pathname === "/workspace") return openNotchFromWorkspace(project, thread);
+      if (["/sign-in", "/sign-up"].includes(sender.pathname) && project == null && thread == null) {
+        return openNotchFromWorkspace();
+      }
+      return false;
     });
     const session = workspace.webContents.session;
     session.setPermissionRequestHandler((_contents, _permission, decide) => decide(false));
     session.setPermissionCheckHandler(() => false);
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: "Readcode", submenu: [
-        { label: "Open workspace", click: () => openWorkspace() },
+        { label: "Open workspace", click: () => openWorkspace(undefined, undefined, true) },
         { id: "show-notch", label: "Show Universal Notch", type: "checkbox", checked: true, click: item => {
           wantsNotch = item.checked;
           if (wantsNotch) {
