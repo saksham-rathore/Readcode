@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, GitPullRequestIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, ArrowUpRightIcon, CaretDownIcon, GitPullRequestIcon, PulseIcon, SparkleIcon } from "@phosphor-icons/react";
 import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
 import type { Agent, Project, Thread, WorkspaceActivity } from "./api";
 import "./notch.css";
@@ -332,12 +332,14 @@ export default function UniversalNotch() {
         <CaretDownIcon size={14} className="notch-caret" aria-hidden="true" />
       </button>
       <div className="notch-content" id="notch-content" aria-hidden={!expanded} inert={!expanded}>
-        <button className="notch-return" type="button" onClick={() => void bridge.current?.openWorkspace()}>Return to Readcode</button>
+        <button className="notch-return" type="button" onClick={() => void bridge.current?.openWorkspace()}>
+          Return to Readcode <ArrowUpRightIcon size={13} aria-hidden="true" />
+        </button>
         {!online && <p className="notch-error" role="status">Readcode is unreachable. Reconnecting automatically.</p>}
         {signedIn === false && <button type="button" onClick={() => void bridge.current?.openWorkspace()}>Open Readcode to sign in</button>}
         {signedIn && <>
           <section className="notch-composer" aria-label="Send a prompt">
-            <h1>Send a prompt</h1>
+            <h1><SparkleIcon size={16} aria-hidden="true" /> Send a prompt</h1>
             <form onSubmit={startTask}>
               <label className="notch-prompt">Prompt<textarea ref={promptInput} value={prompt} maxLength={12000} rows={2}
                 placeholder="What should the agent work on?" disabled={busy} onChange={event => setPrompt(event.target.value)}
@@ -348,7 +350,7 @@ export default function UniversalNotch() {
                   }
                 }} /></label>
               <button className="notch-send" type="submit" disabled={busy || !projectId || !prompt.trim() || !agents.some(agent => agent.available && agent.id === agentId)}>
-                <ArrowUpIcon size={15} /> {busy ? "Working…" : "Send prompt"}
+                <ArrowUpIcon size={15} aria-hidden="true" /> {busy ? "Working…" : "Send prompt"}
               </button>
             </form>
             <div className="notch-context">
@@ -377,14 +379,14 @@ export default function UniversalNotch() {
                 {threads.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
               </select></label>
               <label>Agent<select value={agentId} disabled={busy} onChange={event => setAgentChoice(event.target.value)}>
-                {!agentId && <option value="">No agents available</option>}
+                {!agentId && <option value="">None available</option>}
                 {agents.map(agent => <option key={agent.id} value={agent.id} disabled={!agent.available}>{agent.model}</option>)}
               </select></label>
             </div>
             {reply && <div className="notch-reply" role="status"><strong>Agent reply</strong><p>{reply}</p></div>}
           </section>
           <section aria-label="Activity">
-            <h2>Activity</h2>
+            <h2><PulseIcon size={15} aria-hidden="true" /> Activity</h2>
             {!activityAvailable && <p>Update the Readcode API to see live activity here.</p>}
             {approvals.length > 0 && <ul>{approvals.map(renderActivity)}</ul>}
             {active.length > 0 && <ul>{active.map(renderActivity)}</ul>}
