@@ -1,3 +1,5 @@
+import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
+
 export function ProductPreview() {
   return (
     <div
@@ -6,11 +8,7 @@ export function ProductPreview() {
     >
       <aside className="app-rail">
         <div className="rail-logo">
-          <span className="brand-symbol">
-            <i />
-            <i />
-            <i />
-          </span>
+          <ReadcodeLogo width={28} height={28} />
         </div>
         <div className="rail-icons" aria-hidden="true">
           <span className="rail-icon rail-icon-active">⌘</span>

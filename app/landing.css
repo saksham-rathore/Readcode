@@ -434,7 +434,7 @@
 
 /* Desktop hero and image frame follow the supplied reference. */
 .lp .bar{position:relative;max-width:1200px;height:74px;margin:0 auto;padding:0 2px;border:0;background:#fff;backdrop-filter:none}
-.lp .logo{display:inline-flex;align-items:center;gap:8px;font-size:16px;letter-spacing:-.035em}.lp .logo svg{flex-shrink:0}
+.lp .logo{display:inline-flex;align-items:center;gap:8px;font-size:16px;letter-spacing:-.035em}
 .lp .bar nav{gap:29px}
 .lp .bar nav a {
   font: 500 15px/1.55 var(--font-body);
@@ -603,7 +603,7 @@
 .lp .faq-intro p { max-width: 42ch; color: var(--ink2); }
 .lp .faq-intro a { text-decoration: underline; text-underline-offset: 3px; }
 .lp .faq-mech { display: grid; place-items: center; width: 116px; height: 116px; margin-top: 32px; }
-.lp .faq-mech canvas { display: block; }
+.lp .faq-mech img { display: block; }
 
 .lp .faq-accordion {
   --faq-inset: clamp(16px, 2.4vw, 28px);
@@ -707,7 +707,7 @@
   .lp .faq-showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .lp .faq-intro { position: relative; padding-right: 72px; }
   .lp .faq-mech { position: absolute; inset: 0 0 auto auto; width: 64px; height: 64px; margin: 0; }
-  .lp .faq-mech canvas { width: 64px !important; height: 64px !important; }
+  .lp .faq-mech img { width: 64px; height: 64px; }
   .lp .faq-accordion summary { min-height: 60px; }
   .lp .faq-plus { width: 30px; height: 30px; }
 }

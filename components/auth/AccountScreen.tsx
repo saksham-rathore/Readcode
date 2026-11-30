@@ -13,7 +13,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
-import { SmileyLogo } from "@/components/ui";
+import { ReadcodeLogo } from "@/components/ui";
 import "./account-screen.css";
 
 type Account = { email: string };
@@ -114,13 +114,13 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
           </ul>
         </div>
         <div className="account-mascot" aria-hidden="true">
-          <AgentAvatar type="mech" size={104} seed={0.63} />
+          <ReadcodeLogo width={104} height={104} />
         </div>
       </aside>
 
       <div className="account-main">
         <header className="account-header">
-          <Link href="/" className="account-brand"><SmileyLogo width={28} height={28} /> readcode</Link>
+          <Link href="/" className="account-brand"><ReadcodeLogo width={28} height={28} /> readcode</Link>
           <Link href="/" className="account-back">
             <ArrowLeftIcon size={16} aria-hidden="true" /> Back to Readcode
           </Link>

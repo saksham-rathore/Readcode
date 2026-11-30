@@ -10,7 +10,7 @@ import {
   Play,
   Plus,
 } from "@phosphor-icons/react";
-import { SmileyLogo } from "@/components/ui";
+import { ReadcodeLogo } from "@/components/ui";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 const agents = ["Readcode", "Builder", "Reviewer", "Scout", "Terminal"];
 const agentShapes: AgentShape[] = ["clover", "star", "flower", "ghost", "mech"];
@@ -397,7 +397,7 @@ export default function WorkspaceDemo() {
               />
             </svg>
             <span>
-              <SmileyLogo width={15} height={15} /> you
+              <ReadcodeLogo width={15} height={15} /> you
             </span>
           </div>
         )}

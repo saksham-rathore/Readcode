@@ -10,7 +10,7 @@ import "./landing.css";
 import "./workspace-demo.css";
 import WorkspaceDemo from "@/components/preview/WorkspaceDemo";
 import GettingStarted from "@/components/preview/GettingStarted";
-import { GithubStar, SmileyLogo } from "@/components/ui";
+import { GithubStar, ReadcodeLogo } from "@/components/ui";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { brand, nav, navCta, hero, faq, footer } from "./content";
 
@@ -763,7 +763,7 @@ export default function Landing() {
     <div className="lp" ref={ref}>
       <header className="bar">
         <Link className="logo" href="/">
-          <SmileyLogo width={28} height={28} />
+          <ReadcodeLogo width={28} height={28} />
           {brand.name}
         </Link>
         <nav aria-label="main">
@@ -886,7 +886,7 @@ export default function Landing() {
               .
             </p>
             <div className="faq-mech" aria-hidden="true">
-              <AgentAvatar type="mech" size={115} seed={0.63} />
+              <ReadcodeLogo width={115} height={115} />
             </div>
           </div>
           <div className="faq-accordion rv">
@@ -908,7 +908,7 @@ export default function Landing() {
           <div className="footer-grid">
             <div className="footer-brand">
               <Link href="/" className="footer-wordmark">
-                <SmileyLogo width={30} height={30} />
+                <ReadcodeLogo width={30} height={30} />
                 {brand.name}
               </Link>
               <p>{brand.tagline}.</p>

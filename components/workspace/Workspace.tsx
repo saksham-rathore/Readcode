@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { SmileyLogo } from "@/components/ui";
+import { ReadcodeLogo } from "@/components/ui";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
@@ -347,7 +347,7 @@ export default function Workspace() {
   return (
     <main className="workspace-shell" data-theme={preferredTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
-        <Link className="workspace-brand" href="/"><SmileyLogo width={19} height={19} /> Readcode</Link>
+        <Link className="workspace-brand" href="/"><ReadcodeLogo width={19} height={19} /> Readcode</Link>
         <div className="workspace-sidebar-tools">
           <label className="workspace-search">
             <MagnifyingGlassIcon size={16} />

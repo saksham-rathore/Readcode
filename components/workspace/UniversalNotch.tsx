@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpIcon, CaretDownIcon, GitPullRequestIcon } from "@phosphor-icons/react";
-import { SmileyLogo } from "@/components/ui/SmileyLogo";
+import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
 import type { Agent, Project, Thread, WorkspaceActivity } from "./api";
 import "./notch.css";
 
@@ -328,7 +328,7 @@ export default function UniversalNotch() {
     onKeyDown={event => { if (event.key === "Escape" && expanded) void toggle(); }}>
     {layout && <>
       <button ref={toggleButton} type="button" className="notch-toggle" aria-expanded={expanded} aria-controls="notch-content" onClick={() => void toggle()}>
-        <SmileyLogo width={17} height={17} /><span>{summary}</span>
+        <ReadcodeLogo width={17} height={17} /><span>{summary}</span>
         <CaretDownIcon size={14} className="notch-caret" aria-hidden="true" />
       </button>
       <div className="notch-content" id="notch-content" aria-hidden={!expanded} inert={!expanded}>

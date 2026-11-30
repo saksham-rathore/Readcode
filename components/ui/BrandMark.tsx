@@ -1,3 +1,5 @@
+import { ReadcodeLogo } from "./ReadcodeLogo";
+
 export interface BrandMarkProps {
   href?: string;
   className?: string;
@@ -11,11 +13,7 @@ export function BrandMark({
 }: BrandMarkProps) {
   return (
     <a className={className} href={href} aria-label={label}>
-      <span className="brand-symbol" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
+      <ReadcodeLogo width={28} height={28} />
       <span>readcode</span>
     </a>
   );

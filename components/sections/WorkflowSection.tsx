@@ -1,3 +1,5 @@
+import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
+
 export function WorkflowSection() {
   return (
     <section className="workflow-section section-wrap" id="developers">
@@ -37,11 +39,7 @@ export function WorkflowSection() {
           <small>what connects</small>
         </div>
         <div className="workflow-center">
-          <span className="brand-symbol">
-            <i />
-            <i />
-            <i />
-          </span>
+          <ReadcodeLogo width={36} height={36} />
         </div>
         <div className="workflow-node node-answer">
           <span className="answer-glyph">✳</span>

@@ -53,8 +53,8 @@ html:has(.notch) nextjs-portal { display: none !important; }
 .notch[data-expanded="true"] .notch-toggle { border-radius: 15px 15px 0 0; }
 .notch:is([data-mode="physical"], [data-mode="physical-edge"])[data-expanded="true"] .notch-toggle { border-radius: 5px 5px 0 0; }
 .notch-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notch-toggle svg:first-child { transform-origin: center; }
-.notch[data-active="true"] .notch-toggle svg:first-child { animation: notch-working 1.8s ease-in-out infinite; }
+.notch-toggle > img { transform-origin: center; }
+.notch[data-active="true"] .notch-toggle > img { animation: notch-working 1.8s ease-in-out infinite; }
 .notch-caret { color: var(--notch-muted); transition: transform 220ms cubic-bezier(.2,.75,.25,1); }
 .notch[data-expanded="true"] .notch-caret { transform: rotate(180deg); }
 
@@ -88,7 +88,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
 
 @keyframes notch-working { 50% { transform: scale(.85); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) {
-  .notch[data-active="true"] .notch-toggle svg:first-child { animation: none; }
+  .notch[data-active="true"] .notch-toggle > img { animation: none; }
   .notch-content, .notch-toggle, .notch-caret { transition: none; }
 }
 
