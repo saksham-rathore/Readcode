@@ -13,7 +13,7 @@ export function BrandMark({
 }: BrandMarkProps) {
   return (
     <a className={className} href={href} aria-label={label}>
-      <ReadcodeLogo width={28} height={28} />
+      <ReadcodeLogo />
       <span>readcode</span>
     </a>
   );

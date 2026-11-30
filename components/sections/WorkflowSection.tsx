@@ -39,7 +39,7 @@ export function WorkflowSection() {
           <small>what connects</small>
         </div>
         <div className="workflow-center">
-          <ReadcodeLogo width={36} height={36} />
+          <ReadcodeLogo width={50} height={50} />
         </div>
         <div className="workflow-node node-answer">
           <span className="answer-glyph">✳</span>

@@ -763,7 +763,7 @@ export default function Landing() {
     <div className="lp" ref={ref}>
       <header className="bar">
         <Link className="logo" href="/">
-          <ReadcodeLogo width={28} height={28} />
+          <ReadcodeLogo />
           {brand.name}
         </Link>
         <nav aria-label="main">
@@ -886,7 +886,7 @@ export default function Landing() {
               .
             </p>
             <div className="faq-mech" aria-hidden="true">
-              <ReadcodeLogo width={115} height={115} />
+              <ReadcodeLogo width={126} height={126} />
             </div>
           </div>
           <div className="faq-accordion rv">
@@ -908,7 +908,7 @@ export default function Landing() {
           <div className="footer-grid">
             <div className="footer-brand">
               <Link href="/" className="footer-wordmark">
-                <ReadcodeLogo width={30} height={30} />
+                <ReadcodeLogo width={34} height={34} />
                 {brand.name}
               </Link>
               <p>{brand.tagline}.</p>

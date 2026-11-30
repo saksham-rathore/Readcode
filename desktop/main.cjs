@@ -230,13 +230,13 @@ async function loadNotchPage() {
   } catch (error) {
     if (quitting || notch.isDestroyed()) return;
     console.warn("Readcode notch connection failed", error.message);
-    const icon = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 }).toDataURL();
+    const icon = nativeImage.createFromPath(iconPath).resize({ width: 29, height: 29 }).toDataURL();
     const label = !app.isPackaged && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
       ? "Local web app offline" : "Readcode server unavailable";
     const markup = `<meta charset="utf-8"><style>
       body{margin:0;background:transparent}
       main{display:flex;align-items:center;justify-content:center;gap:8px;height:100vh;box-sizing:border-box;border:1px solid #333;border-radius:16px;background:#000;color:#eee;font:600 13px system-ui}
-      </style><main><img src="${icon}" width="18" height="18" alt="">${label}</main>`;
+      </style><main><img src="${icon}" width="29" height="29" alt="">${label}</main>`;
     await notch.loadURL(`data:text/html,${encodeURIComponent(markup)}`);
     showNotch();
     reconnectTimer = setTimeout(() => {

@@ -602,7 +602,7 @@
 .lp .faq-intro h2 { margin-bottom: 16px; }
 .lp .faq-intro p { max-width: 42ch; color: var(--ink2); }
 .lp .faq-intro a { text-decoration: underline; text-underline-offset: 3px; }
-.lp .faq-mech { display: grid; place-items: center; width: 116px; height: 116px; margin-top: 32px; }
+.lp .faq-mech { display: grid; place-items: center; width: 136px; height: 136px; margin-top: 32px; }
 .lp .faq-mech img { display: block; }
 
 .lp .faq-accordion {
@@ -705,9 +705,9 @@
 
 @media (max-width: 700px) {
   .lp .faq-showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .lp .faq-intro { position: relative; padding-right: 72px; }
-  .lp .faq-mech { position: absolute; inset: 0 0 auto auto; width: 64px; height: 64px; margin: 0; }
-  .lp .faq-mech img { width: 64px; height: 64px; }
+  .lp .faq-intro { position: relative; padding-right: 78px; }
+  .lp .faq-mech { position: absolute; inset: 0 0 auto auto; width: 70px; height: 70px; margin: 0; }
+  .lp .faq-mech img { width: 70px; height: 70px; }
   .lp .faq-accordion summary { min-height: 60px; }
   .lp .faq-plus { width: 30px; height: 30px; }
 }

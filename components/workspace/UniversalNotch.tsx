@@ -328,7 +328,7 @@ export default function UniversalNotch() {
     onKeyDown={event => { if (event.key === "Escape" && expanded) void toggle(); }}>
     {layout && <>
       <button ref={toggleButton} type="button" className="notch-toggle" aria-expanded={expanded} aria-controls="notch-content" onClick={() => void toggle()}>
-        <ReadcodeLogo width={17} height={17} /><span>{summary}</span>
+        <ReadcodeLogo width={29} height={29} /><span>{summary}</span>
         <CaretDownIcon size={14} className="notch-caret" aria-hidden="true" />
       </button>
       <div className="notch-content" id="notch-content" aria-hidden={!expanded} inert={!expanded}>

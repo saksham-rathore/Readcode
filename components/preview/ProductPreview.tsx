@@ -8,7 +8,7 @@ export function ProductPreview() {
     >
       <aside className="app-rail">
         <div className="rail-logo">
-          <ReadcodeLogo width={28} height={28} />
+          <ReadcodeLogo />
         </div>
         <div className="rail-icons" aria-hidden="true">
           <span className="rail-icon rail-icon-active">⌘</span>

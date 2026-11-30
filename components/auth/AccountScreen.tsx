@@ -114,13 +114,13 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
           </ul>
         </div>
         <div className="account-mascot" aria-hidden="true">
-          <ReadcodeLogo width={104} height={104} />
+          <ReadcodeLogo width={126} height={126} />
         </div>
       </aside>
 
       <div className="account-main">
         <header className="account-header">
-          <Link href="/" className="account-brand"><ReadcodeLogo width={28} height={28} /> readcode</Link>
+          <Link href="/" className="account-brand"><ReadcodeLogo /> readcode</Link>
           <Link href="/" className="account-back">
             <ArrowLeftIcon size={16} aria-hidden="true" /> Back to Readcode
           </Link>

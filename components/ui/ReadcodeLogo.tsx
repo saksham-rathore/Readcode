@@ -5,7 +5,7 @@ export interface ReadcodeLogoProps {
   height?: number;
 }
 
-export function ReadcodeLogo({ width = 28, height = 28 }: ReadcodeLogoProps) {
+export function ReadcodeLogo({ width = 42, height = 42 }: ReadcodeLogoProps) {
   return (
     <Image
       src="/landing/readcode-mark.svg"

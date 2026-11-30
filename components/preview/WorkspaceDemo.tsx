@@ -397,7 +397,7 @@ export default function WorkspaceDemo() {
               />
             </svg>
             <span>
-              <ReadcodeLogo width={15} height={15} /> you
+              <ReadcodeLogo width={19} height={19} /> you
             </span>
           </div>
         )}

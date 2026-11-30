@@ -347,7 +347,7 @@ export default function Workspace() {
   return (
     <main className="workspace-shell" data-theme={preferredTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
-        <Link className="workspace-brand" href="/"><ReadcodeLogo width={19} height={19} /> Readcode</Link>
+        <Link className="workspace-brand" href="/"><ReadcodeLogo width={31} height={31} /> Readcode</Link>
         <div className="workspace-sidebar-tools">
           <label className="workspace-search">
             <MagnifyingGlassIcon size={16} />
