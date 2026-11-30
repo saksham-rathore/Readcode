@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, ipcMain, nativeImage, powerMonitor, screen, shell } = require("electron");
 const { execFile } = require("node:child_process");
 const path = require("node:path");
+const { setTimeout: delay } = require("node:timers/promises");
 const { promisify } = require("node:util");
 const { appOrigin, placement, selectDisplay } = require("./placement.cjs");
 
@@ -12,6 +13,8 @@ const iconPath = path.join(__dirname, "assets", "readcode.png");
 const partition = "persist:readcode";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const probe = promisify(execFile);
+const notchOpenDuration = 290;
+const notchCloseDuration = 210;
 let workspace;
 let workspaceNeedsReload = false;
 let notch;
@@ -29,6 +32,7 @@ let reconnectTimer;
 let resizeTimer;
 let handoff;
 let handoffRevision = 0;
+let workspaceReturnRevision = 0;
 
 function secureWindow(window, overlay) {
   const contents = window.webContents;
@@ -122,20 +126,27 @@ function resizeNotch(target, animate) {
     return;
   }
   const start = notch.getBounds();
+  const duration = expanded ? notchOpenDuration : notchCloseDuration;
   const started = performance.now();
+  let previous = start;
   resizeTimer = setInterval(() => {
     if (notch.isDestroyed() || !notch.isVisible()) {
       clearInterval(resizeTimer);
       return;
     }
-    const elapsed = Math.min(1, (performance.now() - started) / 220);
+    const elapsed = Math.min(1, (performance.now() - started) / duration);
     const ease = 1 - (1 - elapsed) ** 3;
-    notch.setBounds({
+    const bounds = {
       x: Math.round(start.x + (target.x - start.x) * ease),
       y: Math.round(start.y + (target.y - start.y) * ease),
       width: Math.round(start.width + (target.width - start.width) * ease),
       height: Math.round(start.height + (target.height - start.height) * ease),
-    });
+    };
+    if (bounds.x !== previous.x || bounds.y !== previous.y ||
+        bounds.width !== previous.width || bounds.height !== previous.height) {
+      notch.setBounds(bounds);
+      previous = bounds;
+    }
     if (elapsed === 1) clearInterval(resizeTimer);
   }, 16);
 }
@@ -192,7 +203,7 @@ function hideNotch() {
   housingCap?.hide();
 }
 
-function openNotchFromWorkspace(project, thread) {
+function openNotchFromWorkspace(project, thread, reducedMotion) {
   if (locked || !notch || notch.isDestroyed() || notch.webContents.getURL() !== notchUrl ||
       (project != null && (typeof project !== "string" || !uuid.test(project))) ||
       (thread != null && (typeof thread !== "string" || !uuid.test(thread)))) return false;
@@ -204,10 +215,14 @@ function openNotchFromWorkspace(project, thread) {
     const item = Menu.getApplicationMenu()?.getMenuItemById("show-notch");
     if (item) item.checked = true;
     wantsNotch = true;
-    expanded = true;
     window.hide();
+    expanded = reducedMotion === true;
     reposition();
     showNotch();
+    if (!expanded) {
+      expanded = true;
+      reposition(true);
+    }
     notch.focus();
   }
   if (window.isFullScreen()) {
@@ -270,14 +285,20 @@ function mountNotch() {
   ipcMain.handle("notch:layout", event => authorize(event) ? layout : undefined);
   ipcMain.handle("notch:expand", (event, value, reducedMotion) => {
     if (!authorize(event) || typeof value !== "boolean") return;
+    if (value === expanded) return layout;
+    workspaceReturnRevision++;
     expanded = value;
     reposition(reducedMotion !== true);
     return layout;
   });
-  ipcMain.handle("notch:workspace", (event, project, thread) => {
-    if (authorize(event)) {
-      expanded = false;
-      reposition();
+  ipcMain.handle("notch:workspace", async (event, project, thread, reducedMotion) => {
+    if (!authorize(event)) return;
+    const animate = expanded && notch.isVisible() && reducedMotion !== true;
+    const revision = ++workspaceReturnRevision;
+    expanded = false;
+    reposition(animate);
+    if (animate) await delay(notchCloseDuration);
+    if (!expanded && !quitting && !locked && revision === workspaceReturnRevision) {
       openWorkspace(project, thread, true);
     }
   });
@@ -298,14 +319,14 @@ else {
     if (platform === "win32") app.setAppUserModelId("app.readcode.desktop");
     if (platform === "darwin") app.dock.setIcon(iconPath);
     openWorkspace();
-    ipcMain.handle("workspace:notch", (event, project, thread) => {
+    ipcMain.handle("workspace:notch", (event, project, thread, reducedMotion) => {
       if (!workspace || workspace.isDestroyed() || event.sender !== workspace.webContents ||
           event.senderFrame !== workspace.webContents.mainFrame) return false;
       const sender = URL.parse(event.senderFrame.url);
       if (sender?.origin !== origin) return false;
-      if (sender.pathname === "/workspace") return openNotchFromWorkspace(project, thread);
+      if (sender.pathname === "/workspace") return openNotchFromWorkspace(project, thread, reducedMotion);
       if (["/sign-in", "/sign-up"].includes(sender.pathname) && project == null && thread == null) {
-        return openNotchFromWorkspace();
+        return openNotchFromWorkspace(undefined, undefined, reducedMotion);
       }
       return false;
     });

@@ -183,33 +183,28 @@ function ModelTape() {
   );
 }
 
-function SleepingCat() {
+function SleepingDuck() {
   return (
-    <div className="pricing-cat" aria-hidden="true">
-      <span className="cat-z cat-z-one">z</span>
-      <span className="cat-z cat-z-two">z</span>
-      <svg viewBox="0 0 128 70" shapeRendering="crispEdges">
-        <g className="cat-tail">
-          <path d="M14 48H4V38H0V29H8V38H18Z" fill="#ef8e36" />
-          <path d="M4 41H11V48H4Z" fill="#ffc17c" />
-        </g>
+    <div className="pricing-duck" aria-hidden="true">
+      <span className="duck-z duck-z-one">z</span>
+      <span className="duck-z duck-z-two">z</span>
+      <svg className="duck-sprite" viewBox="-2 -3 38 24" shapeRendering="crispEdges">
         <path
-          d="M20 35H30V24H42V18H53V25H78V19H91V28H102V37H112V53H105V59H37V55H24V48H18Z"
-          fill="#f99a43"
+          d="M24 0H26V1H27V2H28V5H29V7H30V11H32V12H33V13H34V15H29V16H27V17H25V18H18V17H14V18H13V19H11V20H1V19H0V13H1V11H2V10H3V9H5V8H12V7H13V6H14V5H15V4H17V3H20V2H23V1H24Z"
+          fill="#252e39"
         />
         <path
-          d="M31 31H42V26H53V31H79V26H89V34H99V42H109V51H97V55H39V49H27V41H22V35H31Z"
-          fill="#ffc17c"
+          d="M24 1H26V2H27V5H28V7H29V14H28V15H26V16H25V17H18V16H16V15H15V16H14V14H13V16H12V18H11V19H1V13H2V11H3V10H5V9H12V10H13V8H14V7H15V6H17V5H20V4H23V3H24Z"
+          fill="#fffaf0"
         />
-        <path
-          d="M44 27H54V36H44ZM69 27H78V35H69ZM88 35H97V44H88Z"
-          fill="#ea8334"
-        />
-        <path d="M35 47H48V51H35ZM76 47H94V51H76Z" fill="#ee8b38" />
-        <path d="M43 42H54V45H43ZM78 42H89V45H78Z" fill="#85543e" />
-        <path d="M62 45H67V48H62Z" fill="#d57669" />
-        <path d="M55 56H68V60H55ZM82 55H95V59H82Z" fill="#fff0d5" />
+        <path d="M27 5H28V7H29V14H28V15H26V16H25V17H18V16H24V15H25V14H27ZM1 18H11V19H1Z" fill="#f1e5d2" />
+        <path d="M20 12H24V13H20ZM24 13H26V14H24Z" fill="#252e39" />
+        <path d="M29 12H32V13H33V14H29ZM28 14H29V15H28ZM3 16H6V17H7V19H1V18H2V17H3Z" fill="#f4a23e" />
+        <path d="M1 16H3V17H1ZM7 16H9V17H7Z" fill="#e99dab" />
+        <path className="duck-eyes-asleep" d="M2 15H4V16H2ZM7 15H9V16H7Z" fill="#252e39" />
+        <path className="duck-eyes-awake" d="M2 14H3V16H2ZM7 14H8V16H7Z" fill="#252e39" />
       </svg>
+      <span className="duck-heart" />
     </div>
   );
 }
@@ -295,7 +290,7 @@ function PricingShowcase() {
       <div className="pricing-grid">
         {tiers.map((tier, index) => (
           <article className="pricing-card rv" key={tier.name}>
-            {index === 0 && <SleepingCat />}
+            {index === 0 && <SleepingDuck />}
             <div className="pricing-landscape" aria-hidden="true" />
             <div className="pricing-card-content">
               <h3>{tier.name}</h3>

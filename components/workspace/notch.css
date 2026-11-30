@@ -15,6 +15,8 @@ html:has(.notch) nextjs-portal { display: none !important; }
   --notch-text: #f4f4f5;
   --notch-recessed: rgb(0 0 0 / .36);
   --notch-ease: cubic-bezier(.22, 1, .36, 1);
+  --notch-open: 290ms;
+  --notch-close: 210ms;
   position: relative;
   display: flex;
   width: 100vw;
@@ -44,7 +46,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
   font-weight: 600;
   text-align: start;
   -webkit-app-region: no-drag;
-  transition: border-radius 220ms var(--notch-ease), border-color 160ms ease;
+  transition: border-radius var(--notch-close) var(--notch-ease), border-color 160ms ease;
 }
 
 .notch-toggle:hover { border-color: rgb(255 255 255 / .34); }
@@ -56,10 +58,10 @@ html:has(.notch) nextjs-portal { display: none !important; }
 .notch:is([data-mode="virtual"], [data-mode="mac-fallback"]) .notch-toggle { min-height: 38px; }
 .notch[data-expanded="true"] .notch-toggle { border-radius: 15px 15px 0 0; }
 .notch:is([data-mode="physical"], [data-mode="physical-edge"])[data-expanded="true"] .notch-toggle { border-radius: 5px 5px 0 0; }
-.notch-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notch-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: notch-enter 180ms var(--notch-ease) both; }
 .notch-toggle > img { filter: drop-shadow(0 0 6px rgb(255 255 255 / .15)); }
 .notch[data-active="true"] .notch-toggle > img { animation: notch-working 1.8s ease-in-out infinite; }
-.notch-caret { color: var(--notch-muted); transition: transform 220ms var(--notch-ease), color 160ms ease; }
+.notch-caret { color: var(--notch-muted); transition: transform var(--notch-close) var(--notch-ease), color 160ms ease; }
 .notch-toggle:hover .notch-caret { color: #fff; }
 .notch[data-expanded="true"] .notch-caret { transform: rotate(180deg); }
 
@@ -79,8 +81,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
   box-shadow: inset 0 1px rgb(255 255 255 / .07), inset 0 -1px rgb(255 255 255 / .05);
   visibility: hidden;
   opacity: 0;
-  transform: translateY(-5px);
-  transition: opacity 135ms ease, transform 220ms var(--notch-ease), visibility 0s 220ms;
+  transition: opacity 130ms ease, visibility 0s var(--notch-close);
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / .25) transparent;
 }
@@ -88,14 +89,38 @@ html:has(.notch) nextjs-portal { display: none !important; }
 .notch[data-expanded="true"] .notch-content {
   visibility: visible;
   opacity: 1;
-  transform: translateY(0);
-  transition-duration: 190ms, 240ms, 0s;
-  transition-delay: 25ms, 25ms, 0s;
+  transition-duration: 180ms, 0s;
+  transition-delay: 16ms, 0s;
 }
 
-.notch[data-expanded="true"] .notch-composer { animation: notch-enter 260ms var(--notch-ease) 40ms both; }
+.notch-content > :where(.notch-return, section) {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 100ms ease, transform var(--notch-close) var(--notch-ease);
+}
+.notch[data-expanded="true"] .notch-content > :where(.notch-return, section) {
+  opacity: 1;
+  transform: translateY(0);
+  transition-duration: 180ms, var(--notch-open);
+  transition-delay: var(--notch-stagger, 28ms);
+}
+.notch-content > section:nth-of-type(1) { --notch-stagger: 44ms; }
+.notch-content > section:nth-of-type(2) { --notch-stagger: 65ms; }
+.notch-content > section:nth-of-type(3) { --notch-stagger: 86ms; }
+
+@starting-style {
+  .notch[data-expanded="true"] .notch-content > :where(.notch-return, section) {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.notch :where(.notch-reply, .notch-feedback, .notch-row, .notch-status) {
+  animation: notch-enter 190ms var(--notch-ease) both;
+}
+
 @keyframes notch-enter {
-  from { opacity: 0; transform: translateY(7px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes notch-working {
@@ -126,7 +151,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
   background: rgb(255 255 255 / .08);
   color: inherit;
   font: inherit;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 150ms var(--notch-ease);
 }
 .notch :where(select:enabled, button:not(.notch-toggle):enabled):hover {
   border-color: rgb(255 255 255 / .28);
@@ -135,6 +160,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
 .notch :where(button, a, summary, input, textarea, select):focus-visible { outline: 2px solid var(--notch-accent); outline-offset: 2px; }
 .notch-toggle:focus-visible { outline-offset: -3px; }
 .notch button:not(:disabled) { cursor: pointer; }
+.notch button:not(.notch-toggle):enabled:active { transform: translateY(1px); }
 .notch button:disabled { opacity: .58; }
 .notch textarea { width: 100%; resize: vertical; }
 .notch .notch-return {
@@ -174,7 +200,7 @@ html:has(.notch) nextjs-portal { display: none !important; }
   font-weight: 650;
 }
 .notch .notch-send:hover:not(:disabled) { background: #fff; }
-.notch-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); gap: 7px; }
+.notch-context { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .notch-context select { width: 100%; text-overflow: ellipsis; }
 .notch-context option { background: #242426; color: var(--notch-text); }
 .notch-reply { display: grid; gap: 5px; max-height: 160px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--notch-recessed); }
@@ -203,7 +229,9 @@ html:has(.notch) nextjs-portal { display: none !important; }
 .notch-browser { padding: 20px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .notch[data-active="true"] .notch-toggle > img,
-  .notch[data-expanded="true"] .notch-composer { animation: none; }
-  .notch-content, .notch-toggle, .notch-caret { transition: none; }
+  .notch :is(.notch-summary, .notch-reply, .notch-feedback, .notch-row, .notch-status),
+  .notch[data-active="true"] .notch-toggle > img { animation: none; }
+  .notch :is(.notch-content, .notch-toggle, .notch-caret, input, textarea, select, button),
+  .notch[data-expanded="true"] .notch-content > :where(.notch-return, section) { transition: none; }
+  .notch button:not(.notch-toggle):enabled:active { transform: none; }
 }

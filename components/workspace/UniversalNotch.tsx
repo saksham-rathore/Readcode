@@ -46,6 +46,7 @@ export default function UniversalNotch() {
   const lastHandoff = useRef(0);
   const promptInput = useRef<HTMLTextAreaElement>(null);
   const toggleButton = useRef<HTMLButtonElement>(null);
+  const expansionRequest = useRef<{ expanded: boolean }>(null);
   const [layout, setLayout] = useState<Layout>();
   const [browser, setBrowser] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean>();
@@ -253,15 +254,19 @@ export default function UniversalNotch() {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [expanded, signedIn, projectId, pullNumber]);
 
-  async function toggle() {
+  async function toggle(nextExpanded = !(expansionRequest.current?.expanded ?? expanded)) {
+    const request = { expanded: nextExpanded };
+    expansionRequest.current = request;
     try {
-      const next = await bridge.current?.setExpanded(!expanded, matchMedia("(prefers-reduced-motion: reduce)").matches);
-      if (next) {
+      const next = await bridge.current?.setExpanded(nextExpanded, matchMedia("(prefers-reduced-motion: reduce)").matches);
+      if (next && expansionRequest.current === request) {
         applyLayout(next);
         if (!next.expanded) toggleButton.current?.focus();
       }
     } catch (problem) {
-      setError((problem as Error).message);
+      if (expansionRequest.current === request) setError((problem as Error).message);
+    } finally {
+      if (expansionRequest.current === request) expansionRequest.current = null;
     }
   }
 
@@ -305,7 +310,7 @@ export default function UniversalNotch() {
     const agent = agents.find(choice => choice.id === item.agent_id)?.model ?? item.agent_id;
     return <li key={item.id} className="notch-row">
       <div><strong>{item.label}</strong><small>{[item.project, agent, item.kind === "terminal" && "Terminal"].filter(Boolean).join(" · ")}</small></div>
-      <span className="notch-status" data-status={item.status}>{item.status}</span>
+      <span key={item.status} className="notch-status" data-status={item.status}>{item.status}</span>
       {item.agent_id && item.kind !== "approval" && item.status === "running" && <progress aria-label="Agent is responding" />}
       <button className="notch-text-button" type="button" onClick={() => void bridge.current?.openWorkspace(item.project_id, item.thread_id ?? undefined)}>Open workspace</button>
       {item.status === "pending" && <div className="notch-row-actions">
@@ -325,10 +330,12 @@ export default function UniversalNotch() {
 
   if (browser) return <main className="notch-browser">Universal Notch opens automatically in the Readcode desktop app.</main>;
   return <main className="notch" data-mode={layout?.mode} data-expanded={expanded} data-active={active.length > 0 || busy}
-    onKeyDown={event => { if (event.key === "Escape" && expanded) void toggle(); }}>
+    onKeyDown={event => {
+      if (event.key === "Escape" && (expansionRequest.current?.expanded ?? expanded)) void toggle(false);
+    }}>
     {layout && <>
       <button ref={toggleButton} type="button" className="notch-toggle" aria-expanded={expanded} aria-controls="notch-content" onClick={() => void toggle()}>
-        <ReadcodeLogo width={29} height={29} /><span>{summary}</span>
+        <ReadcodeLogo width={29} height={29} /><span key={summary} className="notch-summary">{summary}</span>
         <CaretDownIcon size={14} className="notch-caret" aria-hidden="true" />
       </button>
       <div className="notch-content" id="notch-content" aria-hidden={!expanded} inert={!expanded}>
@@ -425,8 +432,8 @@ export default function UniversalNotch() {
           {decision?.url && <a href={decision.url} target="_blank" rel="noopener noreferrer">Open approved link ↗</a>}
           {decision?.output && <pre tabIndex={0}>{decision.output}</pre>}
         </>}
-        {error && <p className="notch-error" role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
+        {error && <p className="notch-error notch-feedback" role="alert">{error}</p>}
+        {notice && <p className="notch-feedback" role="status">{notice}</p>}
       </div>
     </>}
   </main>;
