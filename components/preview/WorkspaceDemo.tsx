@@ -13,7 +13,8 @@ import {
 import { ReadcodeLogo } from "@/components/ui";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 const agents = ["Readcode", "Builder", "Reviewer", "Scout", "Terminal"];
-const agentShapes: AgentShape[] = ["clover", "star", "flower", "ghost", "mech"];
+const agentShapes: AgentShape[] = ["orange", "flower", "mech", "ghost", "hexagon"];
+const agentJumpIntervals = [10, 5, 15, 13, 23];
 const notes = [
   "Your project, all in one place",
   "Building your next idea",
@@ -157,7 +158,7 @@ export default function WorkspaceDemo() {
                       setSelected(i);
                     }}
                   >
-                    <AgentAvatar type={agentShapes[i]} size={40} seed={i / 5} />
+                    <AgentAvatar type={agentShapes[i]} size={40} seed={i / 5} eyeVariant={i} jumpEvery={agentJumpIntervals[i]} />
                     <span>
                       <b>{name}</b>
                       <small>{notes[i]}</small>
@@ -175,7 +176,7 @@ export default function WorkspaceDemo() {
           </aside>
           <section className="rc-chat">
             <div className="rc-chat-head">
-              <AgentAvatar type={agentShapes[agent]} size={24} />
+              <AgentAvatar type={agentShapes[agent]} size={24} seed={agent / 5} eyeVariant={agent} jumpEvery={agentJumpIntervals[agent]} />
               <b>{agents[agent]}</b>
               <i />
             </div>
@@ -299,7 +300,7 @@ export default function WorkspaceDemo() {
           </section>
           <aside className="rc-details">
             <div className="rc-identity">
-              <AgentAvatar type={agentShapes[agent]} size={78} />
+              <AgentAvatar type={agentShapes[agent]} size={78} seed={agent / 5} eyeVariant={agent} jumpEvery={agentJumpIntervals[agent]} />
               <h3>{agents[agent]}</h3>
               <p>Your coding companion.</p>
             </div>

@@ -56,3 +56,47 @@ strong, b { font-weight: inherit; }
 button, input, select, textarea { font-family: inherit; }
 button, input, select, textarea, a { touch-action: manipulation; }
 ::selection { background: #d7effc; color: #172835; }
+
+.pookie-avatar { transform-origin: center bottom; image-rendering: pixelated; }
+.pookie-float { transform-box: view-box; transform-origin: center 90%; }
+.pookie-ear-left, .pookie-ear-right { transform-box: view-box; }
+.pookie-ear-left { transform-origin: 37% 42%; }
+.pookie-ear-right { transform-origin: 64% 42%; }
+.pookie-eyes-shut { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .pookie-avatar { animation: pookie-periodic-hop 10s ease-in-out infinite; }
+  .pookie-float { animation: pookie-idle 3.8s ease-in-out infinite; }
+  .pookie-ear-left { animation: pookie-ear-left 5s ease-in-out infinite; }
+  .pookie-ear-right { animation: pookie-ear-right 5s ease-in-out infinite; }
+  .pookie-eyes-shut { animation: pookie-blink 4.8s steps(1, end) infinite; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pookie-avatar:hover { animation: pookie-hover-hop .55s ease-in-out 1 !important; }
+}
+@keyframes pookie-periodic-hop {
+  0%, 4%, 100% { transform: translateY(0) scale(1); }
+  2% { transform: translateY(-2px) scale(1.02); }
+}
+@keyframes pookie-idle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  44% { transform: translateY(-1px) scaleY(1.015); }
+  68% { transform: translateY(0) scaleX(1.025) scaleY(.97); }
+  84% { transform: translateY(0) scale(1); }
+}
+@keyframes pookie-ear-left {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(-2deg); }
+}
+@keyframes pookie-ear-right {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(2deg); }
+}
+@keyframes pookie-blink {
+  0%, 89%, 94%, 100% { opacity: 0; }
+  90%, 93% { opacity: 1; }
+}
+@keyframes pookie-hover-hop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-5px) scaleX(.98) scaleY(1.03); }
+  72% { transform: translateY(0) scaleX(1.04) scaleY(.96); }
+}

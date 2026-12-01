@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { AgentAvatar } from "@/components/ui/AgentAvatar";
 
-const shapes = ["clover", "mech", "ghost", "flower", "star", "hexagon"] as const;
+const shapes = ["clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star"] as const;
 const deviceAgents = ["Builder", "Scout", "Reviewer"];
 
 function Device({ kind }: { kind: "laptop" | "desktop" }) {

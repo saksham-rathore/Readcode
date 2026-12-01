@@ -11,7 +11,7 @@ export const nav = [
 export const navCta = { label: "sign in", href: "/sign-in" };
 
 export const hero = {
-  title: "A clear path from idea to code",
+  title: "From idea to code",
   sub: "an AI coding workspace for your projects. Ask questions in plain language, explore a change, and get a clear next step—with you in control before anything is applied.",
   primary: { label: "download for free", href: "#demo" },
   secondary: { label: "star on gitHub", href: "https://github.com/saksham-rathore/Readcode" },

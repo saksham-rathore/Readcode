@@ -429,7 +429,7 @@ function BotJobsShowcase() {
 
 const showcaseAvatars = {
   nova: { type: "square", seed: 0.24 },
-  rivet: { type: "mech", color: "#ff9b4a", seed: 0.48 },
+  rivet: { type: "orange", seed: 0.48 },
   echo: { type: "star", seed: 0.72 },
   juno: { type: "flower", seed: 0.96 },
 } satisfies Record<string, { type: AgentShape; color?: string; seed: number }>;
@@ -793,7 +793,41 @@ export default function Landing() {
             </span>
           </div>
           <h1 aria-label={hero.title}>
-            <span>from idea to code</span>
+            <span>from idea to</span>
+            <span className="hero-code-line">
+              <span className="hero-bunny" aria-hidden="true">
+                <svg
+                  className="headline-mark"
+                  viewBox="0 0 20 22"
+                  shapeRendering="crispEdges"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 0h3v1h1v2h1v2h1v1h1V5h1V3h1V2h1V1h3v1h1v1h1v4h-1v1h-3v1h-2v1h2v1h1v1h1v1h1v2h1v5h-1v1h-1v1H2v-1H1v-1H0v-5h1v-2h1v-2h1v-1h1v-1h2V9H4V8H3V7H2V3h1V1h1z"
+                    fill="#fff"
+                    stroke="#171717"
+                    strokeWidth="0.65"
+                    strokeLinejoin="miter"
+                  />
+                  <path d="M4 2h2v1h1v3h1v2H6V7H5V6H4zM14 3h2v1h1v2h-1v1h-3V6h1zM5 10h10v1h1v1h1v2h1v5h-1v1H2v-1H1v-5h1v-2h1v-1h2z" fill="#fff" />
+                  <path d="M4 4h1v1h1v2h1v1H6V7H5V6H4zM14 5h2v1h-1v1h-2V6h1zM3 15h3v1H3zM14 15h3v1h-3z" fill="#e9a4a2" />
+                  <path d="M3 19h14v1H3z" fill="#e8e5e5" />
+                  <g className="bunny-eyes-open" fill="#171717">
+                    <path d="M5 11h1v2H4v-1h1zM15 11h1v2h-2v-1h1z" />
+                  </g>
+                  <g className="bunny-eyes-closed" fill="#171717">
+                    <path d="M4 13h2v1H4zM14 13h2v1h-2z" />
+                  </g>
+                  <path d="M8 13h4v1h-1v1H9v-1H8z" fill="#171717" />
+                </svg>
+                <span className="bunny-zzz">
+                  <span>z</span>
+                  <span>z</span>
+                  <span>z</span>
+                </span>
+              </span>
+              <span>code</span>
+            </span>
           </h1>
           <p className="sub">{hero.sub}</p>
           <div className="actions">
