@@ -797,7 +797,7 @@ export default function Landing() {
             </span>
             <span className="availability-dot" aria-hidden="true" />
             <span className="os-label">
-              <Image src="/landing/windows.svg" alt="" width={13} height={13} loading="eager" />
+              <Image src="/landing/windows.svg" alt="" width={15} height={15} loading="eager" />
               windows
             </span>
             <span className="availability-dot" aria-hidden="true" />
@@ -846,10 +846,10 @@ export default function Landing() {
           <p className="sub hero-agent-copy">
             <span className="hero-copy-line">
               {hero.subStart}{" "}
-              <span className="hero-agent-chip"><Image src="/landing/providers/openai.png" alt="" width={16} height={16} />chatgpt</span>,{" "}
-              <span className="hero-agent-chip"><Image src="/landing/providers/claude-color.png" alt="" width={16} height={16} />claude</span>,{" "}
-              <span className="hero-agent-chip"><Image src="/landing/providers/gemini-color.png" alt="" width={16} height={16} />gemini</span>{" or "}
-              <span className="hero-agent-chip"><Image src="/landing/providers/grok.png" alt="" width={16} height={16} />grok</span>{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/openai.png" alt="" width={14} height={14} />chatgpt</span>,{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/claude-color.png" alt="" width={14} height={14} />claude</span>,{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/gemini-color.png" alt="" width={14} height={14} />gemini</span>{" or "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/grok.png" alt="" width={14} height={14} />grok</span>{" "}
               {hero.subEnd}
             </span>
             <span className="hero-copy-line">{hero.subDetail}</span>

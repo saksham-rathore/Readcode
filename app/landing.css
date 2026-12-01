@@ -1149,7 +1149,8 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.lp .hero-agent-chip img { display: block; width: 16px; height: 16px; object-fit: contain; }
+.lp .hero-agent-chip img { display: block; width: 14px; height: 14px; object-fit: contain; }
+.lp .hero .availability .os-label img { width: 14px; height: 14px; }
 @media (max-width: 560px) {
   .lp .hero .hero-agent-copy { font-size: 14px; line-height: 1.8; }
   .lp .hero-agent-chip { margin-block: 2px; }
