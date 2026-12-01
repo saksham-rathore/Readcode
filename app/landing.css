@@ -657,8 +657,34 @@
 .lp .faq-intro h2 { margin-bottom: 16px; }
 .lp .faq-intro p { max-width: 42ch; color: var(--ink2); }
 .lp .faq-intro a { text-decoration: underline; text-underline-offset: 3px; }
-.lp .faq-mech { display: grid; place-items: center; width: 136px; height: 136px; margin-top: 32px; }
-.lp .faq-mech img { display: block; }
+.lp .faq-mech { position: relative; display: grid; align-items: end; justify-items: center; width: 136px; height: 136px; margin-top: 32px; }
+.lp .faq-pookie-entrance { position: relative; z-index: 1; width: 100px; height: 130px; }
+.lp .faq-pookie { position: absolute; bottom: 0; display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.lp .faq-hearts { position: absolute; top: 8px; left: 50%; width: 0; height: 0; pointer-events: none; }
+.lp .faq-heart { position: absolute; width: 13px; height: 12px; opacity: 0; }
+.lp .faq-heart:nth-child(2) { --heart-drift: -8px; }
+.lp .faq-heart:nth-child(3) { --heart-drift: 10px; }
+.lp .faq-pookie-line { position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: #171717; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp .faq-pookie { animation: faq-pookie-idle 3.6s ease-in-out infinite; }
+  .lp .faq-heart { animation: faq-heart-rise 3s ease-out infinite; }
+  .lp .faq-heart:nth-child(2) { animation-delay: -1s; }
+  .lp .faq-heart:nth-child(3) { animation-delay: -2s; }
+}
+.lp .faq-heart:first-child { --heart-drift: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .lp .faq-heart:first-child { opacity: 1; }
+}
+@keyframes faq-pookie-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes faq-heart-rise {
+  0% { opacity: 0; transform: translate(0, 6px) scale(.65); }
+  20% { opacity: .95; }
+  75% { opacity: .8; }
+  100% { opacity: 0; transform: translate(var(--heart-drift), -24px) scale(1.1); }
+}
 
 .lp .faq-accordion {
   --faq-inset: clamp(16px, 2.4vw, 28px);
@@ -762,7 +788,7 @@
   .lp .faq-showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .lp .faq-intro { position: relative; padding-right: 78px; }
   .lp .faq-mech { position: absolute; inset: 0 0 auto auto; width: 70px; height: 70px; margin: 0; }
-  .lp .faq-mech img { width: 70px; height: 70px; }
+  .lp .faq-pookie-entrance { width: 54px; height: 70px; }
   .lp .faq-accordion summary { min-height: 60px; }
   .lp .faq-plus { width: 30px; height: 30px; }
 }
@@ -1100,4 +1126,31 @@
   20% { opacity: .8; }
   70% { opacity: .55; }
   100% { opacity: 0; transform: translate(.7em, -1.6em) scale(1.1); }
+}
+
+.lp .hero .hero-agent-copy {
+  max-width: 980px;
+  font-size: clamp(15px, 1.45vw, 18px);
+  line-height: 1.7;
+  text-wrap: normal;
+}
+.lp .hero-copy-line { display: block; }
+.lp .hero-agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #f3f3f4;
+  color: #15151b;
+  font-size: .86em;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.lp .hero-agent-chip img { display: block; width: 16px; height: 16px; object-fit: contain; }
+@media (max-width: 560px) {
+  .lp .hero .hero-agent-copy { font-size: 14px; line-height: 1.8; }
+  .lp .hero-agent-chip { margin-block: 2px; }
 }

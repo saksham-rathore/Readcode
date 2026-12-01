@@ -12,10 +12,12 @@ export const navCta = { label: "sign in", href: "/sign-in" };
 
 export const hero = {
   title: "From idea to code",
-  sub: "an AI coding workspace for your projects. Ask questions in plain language, explore a change, and get a clear next step—with you in control before anything is applied.",
+  subStart: "your own crew of ai helpers, on the",
+  subEnd: "you already use.",
+  subDetail: "each has its own computer and memory, so it gets real work done.",
   primary: { label: "download for free", href: "#demo" },
   secondary: { label: "star on gitHub", href: "https://github.com/saksham-rathore/Readcode" },
-  hint: "browser-based prototype · Python API in development",
+  hint: "free for personal use. add your own models.",
 };
 
 export const features = [

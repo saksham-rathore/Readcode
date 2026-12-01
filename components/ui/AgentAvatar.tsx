@@ -20,17 +20,43 @@ type Props = {
 
 const colors: Record<AgentShape, string> = {
   clover: "#10a760",
-  ghost: "#894ef0",
+  ghost: "#fb7c01",
   flower: "#f12b93",
-  mech: "#286ef9",
+  mech: "#10a760",
   square: "#10a760",
   orange: "#fb7c01",
-  hexagon: "#04a2ed",
+  hexagon: "#f12b93",
   star: "#fb7c01",
 };
 
-// Pixel rows follow the bunny silhouettes in the supplied reference sheet.
-const body = "M3 0h3v1H3zM2 1h5v1H2zM10 1h3v1H10zM1 2h7v1H1zM9 2h6v1H9zM1 3h7v1H1zM8 3h7v1H8zM1 4h14v1H1zM1 5h14v1H1zM2 6h12v1H2zM3 7h10v1H3zM3 8h10v1H3zM2 9h12v1H2zM1 10h14v1H1zM0 11h16v1H0zM0 12h16v1H0zM0 13h16v1H0zM0 14h16v1H0zM0 15h16v1H0zM1 16h14v1H1zM2 17h12v1H2zM3 18h10v1H3z";
+// The ears and lower body use separate pixel rows so each pet has its own shape.
+type PixelRow = [y: number, x: number, width: number];
+const tops: Record<AgentShape, PixelRow[]> = {
+  orange: [[0, 3, 2], [0, 11, 2], [1, 2, 4], [1, 10, 4], [2, 2, 5], [2, 9, 5], [3, 3, 5], [3, 8, 5], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  flower: [[0, 3, 3], [0, 10, 3], [1, 2, 5], [1, 9, 5], [2, 2, 6], [2, 8, 6], [3, 2, 6], [3, 8, 6], [4, 2, 12], [5, 2, 12], [6, 3, 10], [7, 3, 10]],
+  mech: [[0, 2, 2], [0, 12, 2], [1, 2, 4], [1, 10, 4], [2, 1, 6], [2, 9, 6], [3, 2, 6], [3, 8, 6], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  ghost: [[0, 2, 2], [0, 12, 2], [1, 2, 3], [1, 11, 3], [2, 2, 4], [2, 10, 4], [3, 3, 5], [3, 8, 5], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  hexagon: [[2, 4, 2], [2, 10, 2], [3, 3, 4], [3, 9, 4], [4, 2, 12], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  clover: [[0, 4, 2], [0, 10, 2], [1, 4, 2], [1, 10, 2], [2, 3, 4], [2, 9, 4], [3, 3, 4], [3, 9, 4], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  square: [[0, 4, 3], [1, 3, 5], [2, 3, 5], [2, 11, 2], [3, 3, 7], [3, 10, 3], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
+  star: [[2, 3, 4], [2, 10, 3], [3, 2, 6], [3, 8, 6], [4, 2, 12], [5, 2, 12], [6, 3, 10], [7, 3, 10]],
+};
+const bottoms: Record<AgentShape, PixelRow[]> = {
+  clover: [[8, 4, 8], [9, 2, 12], [10, 1, 14], [11, 0, 16], [12, 0, 16], [13, 0, 16], [14, 0, 16], [15, 0, 16], [16, 1, 14], [17, 2, 12], [18, 4, 8]],
+  ghost: [[8, 2, 12], [9, 1, 14], [10, 1, 14], [11, 0, 16], [12, 0, 16], [13, 0, 16], [14, 0, 16], [15, 0, 16], [16, 0, 16], [17, 0, 16], [18, 1, 14]],
+  flower: [[8, 3, 10], [9, 2, 12], [10, 1, 14], [11, 1, 14], [12, 1, 14], [13, 1, 14], [14, 1, 14], [15, 1, 14], [16, 1, 14], [17, 1, 14], [18, 2, 12]],
+  mech: [[8, 3, 10], [9, 1, 14], [10, 1, 14], [11, 1, 14], [12, 1, 14], [13, 1, 14], [14, 1, 14], [15, 1, 14], [16, 1, 14], [17, 2, 12], [18, 3, 10]],
+  square: [[8, 4, 8], [9, 3, 10], [10, 2, 12], [11, 2, 12], [12, 2, 12], [13, 2, 12], [14, 2, 12], [15, 2, 12], [16, 2, 12], [17, 2, 12], [18, 3, 10]],
+  orange: [[8, 6, 4], [9, 5, 6], [10, 4, 8], [11, 3, 10], [12, 2, 12], [13, 1, 14], [14, 0, 16], [15, 0, 16], [16, 0, 16], [17, 1, 14], [18, 2, 12]],
+  hexagon: [[8, 5, 6], [9, 4, 8], [10, 3, 10], [11, 2, 12], [12, 1, 14], [13, 1, 14], [14, 1, 14], [15, 2, 12], [16, 3, 10], [17, 4, 8], [18, 5, 6]],
+  star: [[8, 3, 10], [9, 2, 12], [10, 1, 14], [11, 0, 16], [12, 0, 16], [13, 0, 16], [14, 0, 16], [15, 0, 16], [16, 1, 14], [17, 1, 14], [18, 3, 10]],
+};
+const bodies: Record<AgentShape, string> = Object.fromEntries(
+  Object.entries(tops).map(([type, rows]) => [
+    type,
+    [...rows, ...bottoms[type as AgentShape]].map(([y, x, width]) => `M${x} ${y}h${width}v1H${x}z`).join(""),
+  ]),
+) as Record<AgentShape, string>;
 
 const eyeShapes = [
   "M4 11h2v1H4zM3 12h3v1H3zM11 11h2v1H11zM10 12h3v1H10z",
@@ -71,7 +97,7 @@ export function AgentAvatar({ type, size = 36, seed = 0.3, className, color, eye
       aria-hidden="true"
       style={{ animationDuration: `${interval}s`, animationDelay: `${-seed * interval}s` }}
     >
-      <path d={body} fill={color ?? colors[type]} />
+      <path d={bodies[type]} fill={color ?? colors[type]} />
       <g className="pookie-eyes-open" fill="#fff" style={blinkStyle}>
         <path d={eyes} />
       </g>

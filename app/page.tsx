@@ -63,6 +63,20 @@ function useReveal() {
             once: true,
           },
         });
+
+        gsap.from(".faq-pookie-entrance", {
+          y: -72,
+          opacity: 0,
+          scale: 0.85,
+          duration: 0.9,
+          ease: "back.out(1.7)",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: ".faq-showcase",
+            start: "top 78%",
+            once: true,
+          },
+        });
       },
       root,
     );
@@ -383,9 +397,9 @@ function BotJobsShowcase() {
       <p className="bot-jobs-intro rv">
         Give a bot{" "}
         <span className="bot-intro-roster" aria-hidden="true">
-          <AgentAvatar type="ghost" size={36} seed={0.2} />
-          <AgentAvatar type="mech" size={36} seed={0.5} />
-          <AgentAvatar type="clover" size={36} seed={0.8} />
+          <AgentAvatar type="ghost" size={36} seed={0.2} color="#10a760" />
+          <AgentAvatar type="mech" size={36} seed={0.5} color="#fb7c01" />
+          <AgentAvatar type="clover" size={36} seed={0.8} color="#f12b93" />
         </span>{" "}
         a job. Ask about your project{" "}
         <span className="bot-intro-icon bot-intro-screen" aria-hidden="true">
@@ -829,7 +843,17 @@ export default function Landing() {
               <span>code</span>
             </span>
           </h1>
-          <p className="sub">{hero.sub}</p>
+          <p className="sub hero-agent-copy">
+            <span className="hero-copy-line">
+              {hero.subStart}{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/openai.png" alt="" width={16} height={16} />chatgpt</span>,{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/claude-color.png" alt="" width={16} height={16} />claude</span>,{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/gemini-color.png" alt="" width={16} height={16} />gemini</span>{" or "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/grok.png" alt="" width={16} height={16} />grok</span>{" "}
+              {hero.subEnd}
+            </span>
+            <span className="hero-copy-line">{hero.subDetail}</span>
+          </p>
           <div className="actions">
             <div className="primary-split">
               <a className="pill dark" href={hero.primary.href}>
@@ -915,7 +939,24 @@ export default function Landing() {
               .
             </p>
             <div className="faq-mech" aria-hidden="true">
-              <ReadcodeLogo width={126} height={126} />
+              <div className="faq-pookie-entrance">
+                <Image
+                  className="faq-pookie"
+                  src="/landing/faq-pookie.svg"
+                  alt=""
+                  width={28}
+                  height={30}
+                  unoptimized
+                />
+                <span className="faq-hearts">
+                  {[0, 1, 2].map((heart) => (
+                    <svg key={heart} className="faq-heart" viewBox="0 0 12 11" shapeRendering="crispEdges">
+                      <path d="M1 1h3v1h2V1h3v1h1v4H9v1H8v1H7v1H5V8H4V7H3V6H2V5H1z" fill="#db2635" />
+                    </svg>
+                  ))}
+                </span>
+              </div>
+              <span className="faq-pookie-line" />
             </div>
           </div>
           <div className="faq-accordion rv">
