@@ -797,7 +797,7 @@ export default function Landing() {
             </span>
             <span className="availability-dot" aria-hidden="true" />
             <span className="os-label">
-              <Image src="/landing/windows.svg" alt="" width={15} height={15} loading="eager" />
+              <Image src="/landing/windows.svg" alt="" width={14} height={14} loading="eager" />
               windows
             </span>
             <span className="availability-dot" aria-hidden="true" />
