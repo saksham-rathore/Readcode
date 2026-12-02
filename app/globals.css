@@ -57,22 +57,40 @@ button, input, select, textarea { font-family: inherit; }
 button, input, select, textarea, a { touch-action: manipulation; }
 ::selection { background: #d7effc; color: #172835; }
 
-.pookie-eyes-closed { opacity: 0; }
-.pookie-avatar { transform-origin: center 80%; }
+.pixel-bot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  transform-origin: center bottom;
+}
+.pixel-bot .pixel-bot-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(2);
+  transform-origin: top left;
+  image-rendering: pixelated;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .pookie-avatar { animation: pookie-hop 10s ease-in-out infinite; }
-  .pookie-eyes-open { animation: pookie-eyes-open 4.8s steps(1, end) infinite; }
-  .pookie-eyes-closed { animation: pookie-eyes-closed 4.8s steps(1, end) infinite; }
+  .pixel-bot--default { animation: pixel-bot-idle 4s steps(1, end) infinite; }
+  .pixel-bot--working { animation: pixel-bot-working .8s steps(1, end) infinite; }
+  .pixel-bot--sleeping { animation: pixel-bot-sleeping 2.4s steps(1, end) infinite; }
 }
-@keyframes pookie-hop {
-  0%, 4%, 100% { transform: translateY(0) scale(1); }
-  2% { transform: translateY(-3px) scale(1.02); }
+@keyframes pixel-bot-idle {
+  0%, 82%, 100% { transform: translateY(0) scale(1); }
+  85% { transform: translateY(1px) scale(1.06, .94); }
+  89%, 93% { transform: translateY(-4px) scale(.96, 1.04); }
+  97% { transform: translateY(1px) scale(1.06, .94); }
 }
-@keyframes pookie-eyes-open {
-  0%, 89%, 94%, 100% { opacity: 1; }
-  90%, 93% { opacity: 0; }
+@keyframes pixel-bot-working {
+  0%, 100% { transform: translateY(0) scale(1.08, .92); }
+  25% { transform: translateY(-5px) scale(.94, 1.06); }
+  50% { transform: translateY(-8px) scale(1); }
+  75% { transform: translateY(-3px) scale(.96, 1.04); }
 }
-@keyframes pookie-eyes-closed {
-  0%, 89%, 94%, 100% { opacity: 0; }
-  90%, 93% { opacity: 1; }
+@keyframes pixel-bot-sleeping {
+  0%, 100% { transform: translateY(0) scale(1, .98); }
+  50% { transform: translateY(1px) scale(1.03, .95); }
 }
+

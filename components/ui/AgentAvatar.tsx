@@ -1,4 +1,8 @@
-﻿export type AgentShape =
+"use client";
+
+import { BotAvatar, botAvatarPresets, type BotAvatarProps } from "bot-avatars";
+
+export type AgentShape =
   | "clover"
   | "ghost"
   | "flower"
@@ -10,26 +14,16 @@
 
 type Props = {
   type: AgentShape;
-  size?: number;
+  size?: BotAvatarProps["size"];
   seed?: number;
   className?: string;
   color?: string;
-  eyeVariant?: number;
+  state?: BotAvatarProps["state"];
+  face?: BotAvatarProps["face"];
   jumpEvery?: number;
+  eyeVariant?: number;
 };
 
-const colors: Record<AgentShape, string> = {
-  clover: "#10a760",
-  ghost: "#fb7c01",
-  flower: "#f12b93",
-  mech: "#10a760",
-  square: "#10a760",
-  orange: "#fb7c01",
-  hexagon: "#f12b93",
-  star: "#fb7c01",
-};
-
-// The ears and lower body use separate pixel rows so each pet has its own shape.
 type PixelRow = [y: number, x: number, width: number];
 const tops: Record<AgentShape, PixelRow[]> = {
   orange: [[0, 3, 2], [0, 11, 2], [1, 2, 4], [1, 10, 4], [2, 2, 5], [2, 9, 5], [3, 3, 5], [3, 8, 5], [4, 3, 10], [5, 2, 12], [6, 2, 12], [7, 3, 10]],
@@ -54,56 +48,75 @@ const bottoms: Record<AgentShape, PixelRow[]> = {
 const bodies: Record<AgentShape, string> = Object.fromEntries(
   Object.entries(tops).map(([type, rows]) => [
     type,
-    [...rows, ...bottoms[type as AgentShape]].map(([y, x, width]) => `M${x} ${y}h${width}v1H${x}z`).join(""),
+    [...rows, ...bottoms[type as AgentShape]]
+      .map(([y, x, width]) => `M${10 + x * 5} ${2.5 + y * 5}h${width * 5}v5h-${width * 5}z`)
+      .join(""),
   ]),
 ) as Record<AgentShape, string>;
-
-const eyeShapes = [
-  "M4 11h2v1H4zM3 12h3v1H3zM11 11h2v1H11zM10 12h3v1H10z",
-  "M3 11h2v1H3zM3 12h3v1H3zM10 11h2v1H10zM10 12h3v1H10z",
-  "M4 11h2v1H4zM3 12h3v1H3zM4 13h1v1H4zM11 11h2v1H11zM10 12h3v1H10zM11 13h1v1H11z",
-  "M4 11h1v1H4zM3 12h3v1H3zM11 11h1v1H11zM10 12h3v1H10z",
-  "M3 11h3v1H3zM3 12h3v1H3zM10 11h3v1H10zM10 12h3v1H10z",
-];
-const eyeVariants: Record<AgentShape, number> = {
-  orange: 0, flower: 1, mech: 2, ghost: 3,
-  clover: 4, square: 4, hexagon: 4, star: 4,
-};
-const jumpIntervals: Record<AgentShape, number> = {
-  orange: 10, flower: 5, mech: 15, ghost: 13,
-  clover: 23, square: 23, hexagon: 23, star: 23,
-};
-const blinkIntervals: Record<AgentShape, number> = {
-  orange: 4.1, flower: 5.3, mech: 6.7, ghost: 4.7,
-  clover: 5.9, square: 6.2, hexagon: 7.6, star: 7.2,
+const libraryTypes: Record<AgentShape, BotAvatarProps["type"]> = {
+  clover: "clover",
+  ghost: "ghost",
+  flower: "flower",
+  mech: "mech",
+  square: "square",
+  orange: "cat",
+  hexagon: "hexagon",
+  star: "star",
 };
 
-export function AgentAvatar({ type, size = 36, seed = 0.3, className, color, eyeVariant, jumpEvery }: Props) {
-  const interval = jumpEvery ?? jumpIntervals[type];
-  const variant = eyeVariant ?? eyeVariants[type];
-  const eyes = eyeShapes[variant % eyeShapes.length];
-  const blinkInterval = blinkIntervals[type];
-  const blinkStyle = {
-    animationDuration: `${blinkInterval}s`,
-    animationDelay: `${-(seed + variant * 0.11) * blinkInterval}s`,
-  };
+// Give each character a distinct eye size while keeping the library's blinking eyes.
+const eyeScales = {
+  clover: 1.18,
+  ghost: 0.84,
+  flower: 1.08,
+  mech: 0.76,
+  square: 1.12,
+  cat: 0.92,
+  hexagon: 1.2,
+  star: 0.72,
+} as const;
+
+for (const [type, scale] of Object.entries(eyeScales)) {
+  botAvatarPresets[type as keyof typeof eyeScales].faceScale = scale;
+}
+
+export function AgentAvatar({
+  type,
+  size = 36,
+  seed = 0.3,
+  className,
+  color,
+  state,
+  face,
+  jumpEvery,
+}: Props) {
+  const displaySize = typeof size === "number" ? Math.round(size * 1.1) : size;
+  const motionState = state ?? "default";
+
   return (
-    <svg
-      className={["pookie-avatar", className].filter(Boolean).join(" ")}
-      width={size}
-      height={size}
-      viewBox="0 0 16 19"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-      style={{ animationDuration: `${interval}s`, animationDelay: `${-seed * interval}s` }}
+    <span
+      className={["pookie-avatar", "pixel-bot", `pixel-bot--${motionState}`, className]
+        .filter(Boolean)
+        .join(" ")}
+      style={{ width: displaySize, height: displaySize, animationDelay: `${-seed * 4}s` }}
     >
-      <path d={bodies[type]} fill={color ?? colors[type]} />
-      <g className="pookie-eyes-open" fill="#fff" style={blinkStyle}>
-        <path d={eyes} />
-      </g>
-      <g className="pookie-eyes-closed" fill="#fff" style={blinkStyle}>
-        <path d="M3 12h2v1H3zM10 12h2v1H10z" />
-      </g>
-    </svg>
+      <BotAvatar
+        className="pixel-bot-canvas"
+        type={libraryTypes[type]}
+        path={bodies[type]}
+        size={displaySize}
+        seed={seed}
+        color={color}
+        ink="#fff"
+        state={motionState}
+        face={face}
+        jumpEvery={jumpEvery ?? 0}
+        shading="flat"
+        turn={0}
+        interactive={false}
+        paused={motionState !== "default"}
+        style={{ width: "50%", height: "50%", margin: 0, imageRendering: "pixelated" }}
+      />
+    </span>
   );
 }

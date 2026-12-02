@@ -397,9 +397,9 @@ function BotJobsShowcase() {
       <p className="bot-jobs-intro rv">
         Give a bot{" "}
         <span className="bot-intro-roster" aria-hidden="true">
-          <AgentAvatar type="ghost" size={36} seed={0.2} color="#10a760" />
-          <AgentAvatar type="mech" size={36} seed={0.5} color="#fb7c01" />
-          <AgentAvatar type="clover" size={36} seed={0.8} color="#f12b93" />
+          <AgentAvatar type="ghost" size={36} seed={0.2} />
+          <AgentAvatar type="mech" size={36} seed={0.5} />
+          <AgentAvatar type="clover" size={36} seed={0.8} />
         </span>{" "}
         a job. Ask about your project{" "}
         <span className="bot-intro-icon bot-intro-screen" aria-hidden="true">
