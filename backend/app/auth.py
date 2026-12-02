@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
-from pydantic import BaseModel, EmailStr, SecretStr, ValidationError
+from pydantic import BaseModel, EmailStr, Field, SecretStr, ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +40,17 @@ class Credentials(BaseModel):
 
 class AccountDetails(BaseModel):
     email: EmailStr
+    display_name: str | None = None
+    avatar: str = "clover"
+
+
+class ProfileUpdate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=60)
+    avatar: str = Field(pattern="^(clover|ghost|flower|mech|square|cat|hexagon|star)$")
+
+
+def account_details(account: Account) -> AccountDetails:
+    return AccountDetails(email=account.email, display_name=account.display_name, avatar=account.avatar)
 
 
 class SignedIn(BaseModel):
@@ -112,7 +123,7 @@ async def create_session(account: Account, db: AsyncSession) -> SignedIn:
         expires_at=now + timedelta(seconds=SESSION_SECONDS),
     ))
     await db.commit()
-    return SignedIn(account=AccountDetails(email=account.email), token=token, expires_in=SESSION_SECONDS)
+    return SignedIn(account=account_details(account), token=token, expires_in=SESSION_SECONDS)
 
 
 async def authenticated_session(credentials: Bearer, db: Database) -> AccountSession:
@@ -165,7 +176,22 @@ async def get_account(response: Response, auth: ActiveSession, db: Database):
     if not account:
         raise HTTPException(401, "Sign in to continue.")
     response.headers["Cache-Control"] = "no-store"
-    return AccountDetails(email=account.email)
+    return account_details(account)
+
+
+@router.patch("/profile", response_model=AccountDetails)
+async def update_profile(payload: ProfileUpdate, response: Response, auth: ActiveSession, db: Database):
+    account = await db.get(Account, auth.account_id)
+    if not account:
+        raise HTTPException(401, "Sign in to continue.")
+    name = payload.display_name.strip()
+    if not name:
+        raise HTTPException(422, "Enter a profile name.")
+    account.display_name = name
+    account.avatar = payload.avatar
+    await db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return account_details(account)
 
 
 @router.post("/sign-out", status_code=204)

@@ -16,6 +16,8 @@ class Account(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    avatar: Mapped[str] = mapped_column(String(16), default="clover")
 
 
 class OAuthIdentity(Base):
@@ -62,6 +64,7 @@ class ConversationTask(Base):
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True)
     agent_id: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(16))
+    avatar: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
 class SideConversation(Base):

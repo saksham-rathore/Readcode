@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, StopIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { ReadcodeLogo } from "@/components/ui";
+import { AgentAvatar } from "@/components/ui/AgentAvatar";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
@@ -21,6 +22,17 @@ import "./workspace.css";
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 type Theme = "light" | "dark";
+type SpeechCapture = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
 
 function currentTheme(): Theme {
   try {
@@ -55,6 +67,8 @@ export default function Workspace() {
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
+  const [listening, setListening] = useState(false);
+  const [micError, setMicError] = useState("");
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [creatingThread, setCreatingThread] = useState(false);
@@ -78,14 +92,57 @@ export default function Workspace() {
   const shortcutsToggle = useRef<HTMLButtonElement>(null);
   const terminalToggle = useRef<HTMLButtonElement>(null);
   const createdThreadId = useRef("");
+  const speech = useRef<SpeechCapture | null>(null);
 
   const project = projects.find(item => item.id === projectId);
   const thread = threads.find(item => item.id === threadId);
-  const showRepo = !showShortcuts && (repoPreference ?? !thread);
+  const showRepo = !showShortcuts && (repoPreference ?? false);
   const history = histories[threadId];
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
+  useEffect(() => () => { speech.current?.abort(); speech.current = null; }, [draftId]);
+
+  function toggleMicrophone() {
+    if (speech.current) {
+      speech.current.stop();
+      return;
+    }
+    const browser = window as Window & {
+      SpeechRecognition?: new () => SpeechCapture;
+      webkitSpeechRecognition?: new () => SpeechCapture;
+    };
+    const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+    if (!Recognition) {
+      setMicError("Voice input is unavailable in this browser. You can still type your message.");
+      return;
+    }
+    const capture = new Recognition();
+    capture.lang = navigator.language || "en-US";
+    capture.continuous = false;
+    capture.interimResults = false;
+    capture.onresult = event => {
+      const transcript = Array.from(event.results).map(result => result[0]?.transcript ?? "").join(" ").trim();
+      if (transcript) setDrafts(items => {
+        const current = items[draftId] ?? "";
+        const next = `${current}${current && !/\s$/.test(current) ? " " : ""}${transcript}`;
+        return next.length <= 12000 ? { ...items, [draftId]: next } : items;
+      });
+    };
+    capture.onerror = event => {
+      if (event.error !== "aborted") setMicError(event.error === "not-allowed" ? "Microphone access was blocked. Allow access in your browser and try again." : "Voice input stopped. Please try again or type your message.");
+    };
+    capture.onend = () => { if (speech.current === capture) speech.current = null; setListening(false); };
+    setMicError("");
+    try {
+      speech.current = capture;
+      capture.start();
+      setListening(true);
+    } catch {
+      speech.current = null;
+      setMicError("Could not start the microphone. Please try again.");
+    }
+  }
   const modelAvailable = agents?.some(agent => agent.id === agentId && agent.available);
   const visibleThreads = threads.filter(item =>
     item.project_id === projectId && item.title.toLowerCase().includes(search.trim().toLowerCase()),
@@ -250,6 +307,7 @@ export default function Workspace() {
     event.preventDefault();
     const text = prompt.trim();
     if (!canSend) return;
+    speech.current?.stop();
     let id = threadId;
     setChatErrors(items => ({ ...items, [draftId]: "" }));
     try {
@@ -310,16 +368,16 @@ export default function Workspace() {
       <ul className="workspace-list workspace-threads">
         {items.map(item => (
           <li key={item.id}>
-            <button
+            <button className="workspace-thread-button"
               aria-current={item.id === threadId ? "page" : undefined}
               disabled={creatingThread}
               onClick={() => { setThreadId(item.id); setShowNav(false); }}
             >
-              <span className="workspace-thread-meta">
+              <AgentAvatar type={item.avatar} size={34} state={replying(item.id) ? "working" : "default"} />
+              <span className="workspace-thread-copy"><span className="workspace-thread-meta">
                 <span className="workspace-thread-project"><FolderSimpleIcon size={14} /> {project?.name}</span>
                 {replying(item.id) && <span className="workspace-thread-running" role="status">Reply in progress</span>}
-              </span>
-              <strong>{item.title}</strong>
+              </span><strong>{item.title}</strong></span>
             </button>
           </li>
         ))}
@@ -434,14 +492,18 @@ export default function Workspace() {
             {thread && !history && !chatErrors[draftId] && <p className="workspace-muted">Loading the thread…</p>}
             {history?.messages.map(message => (
               <article key={message.id} className="workspace-message" data-role={message.role}>
-                <h2>{message.role === "user" ? "You" : "Readcode"}</h2>
+                <h2>{message.role === "user" ? "You" : <><AgentAvatar type={thread?.avatar ?? "clover"} size={25} /> Readcode</>}</h2>
                 <MessageContent content={message.content} />
               </article>
             ))}
-            {pending[threadId] && <p className="workspace-muted">Waiting for the assistant…</p>}
+            {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-thinking" role="status" aria-label="Assistant is working">
+              <AgentAvatar type={thread?.avatar ?? "clover"} size={42} state="working" />
+              <span>Working on your request</span>
+            </div>}
           </div>
           <form className="workspace-composer" onSubmit={send}>
             {chatErrors[draftId] && <p className="workspace-alert" role="alert">{chatErrors[draftId]}</p>}
+            {micError && <p className="workspace-alert" role="alert">{micError}</p>}
             <div className="workspace-composer-box">
               <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={!project || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onChange={event => {
                 const value = event.target.value;
@@ -454,6 +516,8 @@ export default function Workspace() {
                     if (id !== thread.agent_id) void updateTask(id, thread.task_status);
                   } else setDraftAgent(id);
                 }} />
+                {listening && <span className="workspace-listening" role="status">Listening…</span>}
+                <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Stop listening" : "Speak your message"} disabled={!project || creatingThread || Boolean(pending[threadId])} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} />}</button>
                 <button className="workspace-send" aria-label="Send message" title="Send message" disabled={!canSend}><ArrowUpIcon size={17} weight="bold" /></button>
               </div>
             </div>
@@ -475,6 +539,26 @@ export default function Workspace() {
             }
           }} />
         </div>}
+        {project && !showRepo && !showShortcuts && <aside className="workspace-guide" aria-label="Workspace workflow">
+          <div className="workspace-guide-agent"><span><AgentAvatar type={thread?.avatar ?? "clover"} size={56} /></span><div><small>YOUR WORKSPACE</small><h2>{thread ? "Keep this task moving" : "Start with a task"}</h2><p>{thread ? thread.title : project.name}</p></div></div>
+          <div className="workspace-guide-summary"><span>PROJECT</span><strong>{project.name}</strong><span>MODEL</span><strong>{agents?.find(item => item.id === agentId)?.label ?? "Choose a model"}</strong><span>STATUS</span><strong>{thread ? thread.task_status.replace("_", " ") : "Ready"}</strong></div>
+          <h3>From idea to review</h3>
+          <div className="workspace-guide-steps">
+            <button type="button" onClick={() => setAdding(true)}><b>01</b><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><span aria-hidden="true">↗</span></button>
+            <button type="button" onClick={() => { setThreadId(""); setShowNav(false); }}><b>02</b><span><strong>Thread</strong><small>Ask your model on a task branch</small></span><span aria-hidden="true">↗</span></button>
+            <button type="button" disabled={!thread} onClick={() => { setRepoTab("files"); setRepositoryOpen(true); }}><b>03</b><span><strong>Files</strong><small>Open the worktree and edit code</small></span><span aria-hidden="true">↗</span></button>
+            <button type="button" disabled={!thread} onClick={() => { setRepoTab("changes"); setRepositoryOpen(true); }}><b>04</b><span><strong>Changes</strong><small>Inspect the diff before keeping it</small></span><span aria-hidden="true">↗</span></button>
+            <button type="button" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); }}><b>05</b><span><strong>Checkpoints</strong><small>Save a version you can return to</small></span><span aria-hidden="true">↗</span></button>
+          </div>
+          <h3>More tools</h3>
+          <div className="workspace-guide-more">
+            <button type="button" onClick={() => { setShowShortcuts(true); setActiveSurface("B"); }}>Browser ↗</button>
+            <button type="button" onClick={() => selectSurface("T")}>Terminal ↗</button>
+            <button type="button" disabled={!thread} onClick={() => { setShowShortcuts(true); setActiveSurface("S"); }}>Side Chat ↗</button>
+            <button type="button" onClick={() => { setShowShortcuts(true); setActiveSurface("P"); }}>Pull requests ↗</button>
+            {desktop && <button type="button" onClick={() => void desktop.openNotch(projectId, threadId || undefined).catch(() => setNotice("Could not open Universal Notch."))}>Open Notch ↗</button>}
+          </div>
+        </aside>}
         <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)}>
           {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (
             <WorkspacePreview key={activeSurface} device={activeSurface === "M"} />

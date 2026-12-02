@@ -25,6 +25,7 @@ from .workspace_actions import ActionRequest, ActionResult, run_action
 from .workspace_activity import APPROVAL_DURATION, finish_activity, recent_activity, record_activity
 
 router = APIRouter(prefix="/v1/workspace")
+THREAD_AVATARS = ("clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star")
 
 
 class Approval(BaseModel):
@@ -159,6 +160,7 @@ def describe_thread(thread: Conversation, task: ConversationTask | None) -> Thre
     return ThreadRead(
         id=thread.id, project_id=thread.project_id, title=thread.title, updated_at=thread.updated_at,
         agent_id=task.agent_id if task else "default", task_status=task.status if task else "open",
+        avatar=task.avatar if task and task.avatar in THREAD_AVATARS else THREAD_AVATARS[UUID(thread.id).int % len(THREAD_AVATARS)],
     )
 
 
@@ -243,10 +245,19 @@ async def list_threads(project: ProjectAccess, owner: Owner, db: Database):
 @router.post("/projects/{project_id}/threads", response_model=ThreadRead, status_code=201)
 async def create_thread(payload: ThreadCreate, project: ProjectAccess, owner: Owner, db: Database):
     require_agent(payload.agent_id)
+    # Lock the project so concurrent creates cannot choose the same next avatar.
+    await db.scalar(select(Project).where(Project.id == project.id).with_for_update())
+    previous = await db.execute(select(Conversation, ConversationTask).join(ConversationTask).where(
+        Conversation.project_id == project.id, Conversation.owner_id == owner,
+        ~select(SideConversation.thread_id).where(SideConversation.conversation_id == Conversation.id).exists(),
+    ).order_by(desc(Conversation.created_at), desc(Conversation.id)).limit(1))
+    last = previous.first()
+    previous_avatar = describe_thread(*last).avatar if last else None
+    avatar = THREAD_AVATARS[(THREAD_AVATARS.index(previous_avatar) + 1) % len(THREAD_AVATARS)] if previous_avatar else THREAD_AVATARS[0]
     thread = Conversation(project_id=project.id, owner_id=owner, title=payload.title.strip())
     db.add(thread)
     await db.flush()
-    task = ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status="open")
+    task = ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status="open", avatar=avatar)
     db.add(task)
     await db.commit()
     return describe_thread(thread, task)
@@ -280,11 +291,12 @@ async def open_side_chat(payload: OpenSideChat, thread: ThreadAccess, db: Databa
     if link is not None:
         return await thread_history(await db.get(Conversation, link.conversation_id), db)
     conversation = Conversation(owner_id=owner, project_id=thread.project_id, title="Side chat")
+    parent_avatar = describe_thread(thread, await db.get(ConversationTask, parent_id)).avatar
     db.add(conversation)
     await db.flush()
     db.add_all([
         SideConversation(thread_id=parent_id, conversation_id=conversation.id),
-        ConversationTask(conversation_id=conversation.id, agent_id=payload.agent_id, status="open"),
+        ConversationTask(conversation_id=conversation.id, agent_id=payload.agent_id, status="open", avatar=parent_avatar),
     ])
     try:
         await db.commit()
@@ -448,7 +460,12 @@ async def act_on_pull_request_review(
 @router.post("/threads/{thread_id}/task", response_model=ThreadRead)
 async def update_task(payload: ThreadTask, thread: ThreadAccess, db: Database):
     require_agent(payload.agent_id)
-    task = await db.merge(ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status=payload.task_status))
+    task = await db.get(ConversationTask, thread.id)
+    if task is None:
+        task = ConversationTask(conversation_id=thread.id, avatar=describe_thread(thread, None).avatar)
+        db.add(task)
+    task.agent_id = payload.agent_id
+    task.status = payload.task_status
     await db.commit()
     return describe_thread(thread, task)
 
@@ -458,7 +475,7 @@ async def update_agent(payload: AgentSelection, thread: ThreadAccess, db: Databa
     require_agent(payload.agent_id)
     task = await db.get(ConversationTask, thread.id)
     if task is None:
-        task = ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status="open")
+        task = ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status="open", avatar=describe_thread(thread, None).avatar)
         db.add(task)
     else:
         task.agent_id = payload.agent_id

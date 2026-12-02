@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     const session: unknown = await upstream.json();
     if (!validSession(session)) return error("Account access is temporarily unavailable.", 503);
     const { account, token, expires_in: maxAge } = session;
-    const response = NextResponse.json({ account: { email: account.email } }, { headers: noStore });
+    const response = NextResponse.json({ account }, { headers: noStore });
     setSession(response, token, maxAge);
     return response;
   } catch {
@@ -86,9 +86,31 @@ export async function GET(request: NextRequest) {
     if (!upstream.ok) return error("Could not check your session.", 503);
     const account = await upstream.json();
     if (typeof account?.email !== "string") return error("Could not check your session.", 503);
-    return NextResponse.json({ account: { email: account.email } }, { headers: noStore });
+    return NextResponse.json({ account }, { headers: noStore });
   } catch {
     return error("Could not check your session.", 503);
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!sameOrigin(request)) return error("Open Readcode directly to continue.", 403);
+  const headers = sessionAuthorization(request);
+  if (!headers) return error("Sign in to continue.", 401);
+  const body = await readBody(request);
+  if (!body || typeof body !== "object" || !("display_name" in body) || !("avatar" in body) ||
+    typeof body.display_name !== "string" || typeof body.avatar !== "string") return error("Enter a profile name and avatar.", 422);
+  try {
+    const upstream = await backend("profile", {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: body.display_name, avatar: body.avatar }),
+    });
+    if (upstream.status === 401) return error("Sign in to continue.", 401);
+    if (upstream.status === 422) return error("Enter a profile name of up to 60 characters and choose an avatar.", 422);
+    if (!upstream.ok) return error("Could not save your profile.", 503);
+    return NextResponse.json({ account: await upstream.json() }, { headers: noStore });
+  } catch {
+    return error("Could not reach the Readcode API.", 503);
   }
 }
 
