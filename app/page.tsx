@@ -184,8 +184,8 @@ function ModelTape() {
         </div>
       </div>
       <div className="model-copy wrap">
-        <p>Use the model endpoint configured for your Readcode project.</p>
-        <p>Keep each answer connected to its conversation and project.</p>
+        <p>Pick a configured model for each thread.</p>
+        <p>Open Usage to see reported tokens and estimated cost by model.</p>
         <div>
           <p>Bring your own API key through the backend configuration.</p>
           <button type="button" onClick={toggle}>
@@ -337,42 +337,12 @@ function PricingShowcase() {
 }
 
 const botJobs = [
-  {
-    icon: "🔎",
-    tone: "blue",
-    title: "researcher",
-    body: "Reads the docs and source so you get a grounded answer with links to the right files.",
-  },
-  {
-    icon: "🧰",
-    tone: "orange",
-    title: "code reviewer",
-    body: "Checks a change for bugs, explains what it found, and suggests a practical fix.",
-  },
-  {
-    icon: "🗺️",
-    tone: "purple",
-    title: "project guide",
-    body: "Maps unfamiliar parts of your codebase and shows you where to make your next change.",
-  },
-  {
-    icon: "💬",
-    tone: "pink",
-    title: "inbox helper",
-    body: "Turns long issue threads into a clear summary and a draft reply you can review.",
-  },
-  {
-    icon: "📚",
-    tone: "green",
-    title: "documentation writer",
-    body: "Keeps setup notes and project docs clear as your code and decisions evolve.",
-  },
-  {
-    icon: "✨",
-    tone: "gold",
-    title: "task planner",
-    body: "Breaks a feature into small steps and keeps the important context close at hand.",
-  },
+  { title: "project source", body: "Start empty, import a folder, or clone a public repository." },
+  { title: "task thread", body: "Name the change, pick a model and keep its replies with the task." },
+  { title: "file editor", body: "Open a file in the worktree for this thread, make an edit and save it." },
+  { title: "diff and checkpoints", body: "Compare your edit with the last commit and save a version to return to." },
+  { title: "pull request review", body: "Link a pull request to inspect the patch, comments and checks." },
+  { title: "desktop notch", body: "See a model request finish or approve a suggested action from the notch." },
 ];
 const jobShapes: AgentShape[] = [
   "ghost",
@@ -395,28 +365,27 @@ function BotJobsShowcase() {
   return (
     <section className="bot-jobs wrap" aria-labelledby="bot-jobs-title">
       <p className="bot-jobs-intro rv">
-        Give a bot{" "}
+        Bring your project into Readcode.{" "}
         <span className="bot-intro-roster" aria-hidden="true">
           <AgentAvatar type="ghost" size={36} seed={0.2} />
           <AgentAvatar type="mech" size={36} seed={0.5} />
           <AgentAvatar type="clover" size={36} seed={0.8} />
         </span>{" "}
-        a job. Ask about your project{" "}
+        Open a thread{" "}
         <span className="bot-intro-icon bot-intro-screen" aria-hidden="true">
           <Monitor weight="duotone" />
         </span>{" "}
-        and keep notes{" "}
+        for the change and keep the diff{" "}
         <span className="bot-intro-icon bot-intro-notes" aria-hidden="true">
           <Notebook weight="duotone" />
         </span>{" "}
-        close to the code they belong to.
+        beside the conversation.
       </p>
       <div className="bot-jobs-scene rv">
         <article className="bot-jobs-card">
-          <h2 id="bot-jobs-title">give each bot a job.</h2>
+          <h2 id="bot-jobs-title">inside your workspace.</h2>
           <p className="bot-jobs-subtitle">
-            One assistant, one useful role. Start with a question and build from
-            there.
+            Follow a change from the first question to the version you keep.
           </p>
           <div className="bot-jobs-grid">
             {botJobs.map((job, index) => (
@@ -461,202 +430,48 @@ function ManyBotsShowcase() {
     <section className="many-bots wrap" aria-labelledby="many-bots-title">
       <div className="many-bots-heading rv">
         <h2 id="many-bots-title">
-          work with many
-          <br className="many-bots-break" /> bots at once.
+          one task,
+          <br className="many-bots-break" /> from branch to review.
         </h2>
-        <p>
-          start with one. add another when the work grows. each has its own
-          chat, job and memory, and they all work at the same time.
-        </p>
+        <p>Keep the conversation, the files you edit and the version you want to keep together in one thread.</p>
       </div>
       <div className="many-bots-grid">
         <article className="many-bot-card rv">
-          <h3>each bot gets its own computer</h3>
-          <p>
-            a browser and a desktop it signs in to and clicks through. watch it
-            live, and take the mouse back whenever you like.
-          </p>
-          <div
-            className="bot-computer-preview"
-            role="img"
-            aria-label="Preview of a bot working in a browser"
-          >
-            <div className="bot-preview-top">
-              <ShowcaseAvatar bot="nova" size={22} />
-              <b>nova’s computer</b>
-              <span className="live-badge">
-                <i /> live
-              </span>
-              <span className="mouse-pill">take the mouse</span>
-            </div>
-            <code className="browser-address">google.com/travel/flights</code>
-            <div className="flight-title">
-              <b>mumbai to lisbon</b>
-              <span>cheapest first</span>
-            </div>
-            <div className="flight-row">
-              <b>9:40</b>
-              <span>one stop</span>
-              <strong>€84</strong>
-              <span className="flight-status held">held</span>
-            </div>
-            <div className="flight-row">
-              <b>13:05</b>
-              <span>direct</span>
-              <strong>€112</strong>
-              <span className="flight-status">hold</span>
-            </div>
-            <div className="flight-row">
-              <b>18:20</b>
-              <span>direct</span>
-              <strong>€139</strong>
-              <span className="flight-status">hold</span>
-            </div>
+          <h3>give the task a branch</h3>
+          <p>Open a worktree from the thread. Edits to the activity filter stay on its branch while you work on something else.</p>
+          <div className="bot-computer-preview">
+            <div className="bot-preview-top"><ShowcaseAvatar bot="nova" size={22} /><b>activity-app</b><span className="live-badge"><i /> worktree open</span></div>
+            <code className="browser-address">Files / app</code>
+            <div className="flight-title"><b>Pending approvals filter</b><span>Files</span></div>
+            <div className="flight-row"><b>feed.tsx</b><span>Activity list</span></div>
+            <div className="flight-row"><b>activity.ts</b><span>Status types</span></div>
           </div>
         </article>
-
         <article className="many-bot-card rv">
-          <h3>ask once and it becomes a routine</h3>
-          <p>
-            it runs on a schedule, or the moment something happens. routines
-            run while you sleep.
-          </p>
-          <div
-            className="routine-preview"
-            role="img"
-            aria-label="Preview of scheduled bot routines"
-          >
-            <div className="routine-prompt">
-              summarise my inbox every weekday at 8.
-            </div>
-            <div className="routine-row">
-              <ShowcaseAvatar bot="juno" size={24} />
-              <div>
-                <b>inbox summary</b>
-                <code>every weekday at 8:00</code>
-              </div>
-              <span className="toggle-on" />
-            </div>
-            <div className="routine-row">
-              <ShowcaseAvatar bot="nova" size={24} />
-              <div>
-                <b>competitor prices</b>
-                <code>every monday at 9:00</code>
-              </div>
-              <span className="toggle-on" />
-            </div>
-            <div className="routine-row">
-              <ShowcaseAvatar bot="rivet" size={24} />
-              <div>
-                <b>triage new issues</b>
-                <code>when a github issue opens</code>
-              </div>
-              <span className="toggle-on" />
-            </div>
+          <h3>choose a model per thread</h3>
+          <p>Use a configured provider or connect your own endpoint. Open Side Chat for a question you want to keep out of the main discussion.</p>
+          <div className="routine-preview">
+            <div className="routine-prompt">Which activity status needs a decision?</div>
+            <div className="routine-row"><ShowcaseAvatar bot="juno" size={24} /><div><b>Main thread</b><code>Build the Pending view</code></div></div>
+            <div className="routine-row"><ShowcaseAvatar bot="nova" size={24} /><div><b>Side Chat</b><code>Check the status names</code></div></div>
           </div>
         </article>
-
         <article className="many-bot-card rv">
-          <h3>every bot has a memory</h3>
-          <p>
-            it keeps notes on how you like things and who&apos;s who. every note
-            is yours to read and edit.
-          </p>
-          <div
-            className="memory-preview"
-            role="img"
-            aria-label="Preview of editable assistant memories"
-          >
-            <div className="memory-heading">
-              <ShowcaseAvatar bot="nova" size={22} />
-              <b>nova’s notes on you</b>
-              <code>3 so far</code>
-            </div>
-            <div className="memory-list">
-              <div>
-                <p>
-                  <mark>aisle seat, always.</mark>
-                </p>
-                <code>
-                  <mark className="new-tag">new</mark> you said it in chat, just
-                  now
-                </code>
-                <span className="edit-pill">✎ edit</span>
-              </div>
-              <div>
-                <p>dana signs off on anything over €500.</p>
-                <code>from dana’s email, on tuesday</code>
-              </div>
-              <div>
-                <p>no flights before 7:00. ever.</p>
-                <code>you said it twice, last week</code>
-              </div>
-            </div>
+          <h3>save a point you can return to</h3>
+          <p>Read the diff before saving a checkpoint. You can restore a checkpoint into a clean worktree and review the staged changes.</p>
+          <div className="memory-preview">
+            <div className="memory-heading"><ShowcaseAvatar bot="nova" size={22} /><b>Filter checkpoints</b><code>2 saved</code></div>
+            <div className="memory-list"><div><p><mark>Add the Pending filter</mark></p><code>app/feed.tsx</code></div><div><p>Show all activities</p><code>Starting version</code></div></div>
           </div>
         </article>
-
         <article className="many-bot-card rv">
-          <h3>put bots in a group</h3>
-          <p>
-            several bots in one thread hand work to each other. you step in
-            when one of them needs a yes.
-          </p>
-          <div
-            className="group-preview"
-            role="img"
-            aria-label="Preview of bots collaborating in a group chat"
-          >
-            <div className="group-heading">
-              <b>#launch</b>
-              <code>3 bots and you</code>
-              <span>
-                <ShowcaseAvatar bot="rivet" size={18} />
-                <ShowcaseAvatar bot="echo" size={18} />
-                <ShowcaseAvatar bot="juno" size={18} />
-              </span>
-            </div>
-            <div className="group-message">
-              <ShowcaseAvatar bot="rivet" size={24} />
-              <div>
-                <b>
-                  rivet <code>9:12</code>
-                </b>
-                <p>
-                  fix is live{" "}
-                  <mark className="mention gold-mention">@echo</mark> you’re up
-                </p>
-                <small className="group-reactions">
-                  <ShowcaseAvatar bot="echo" size={12} />
-                  <ShowcaseAvatar bot="juno" size={12} />
-                  2
-                </small>
-              </div>
-            </div>
-            <div className="group-message">
-              <ShowcaseAvatar bot="echo" size={24} />
-              <div>
-                <b>
-                  echo <code>9:13</code>
-                </b>
-                <p>
-                  post drafted.{" "}
-                  <mark className="mention pink-mention">@juno</mark> can you
-                  email the list?
-                </p>
-              </div>
-            </div>
-            <div className="group-message">
-              <ShowcaseAvatar bot="juno" size={24} />
-              <div>
-                <b>
-                  juno <code>9:14</code>
-                </b>
-                <p>
-                  <mark className="mention blue-mention">@you</mark> ready to
-                  send to 1,204 people. need a yes first
-                </p>
-              </div>
-            </div>
+          <h3>review a pull request in context</h3>
+          <p>Link a pull request to the thread. Inspect changed files, review comments and published checks alongside the task that prompted them.</p>
+          <div className="group-preview">
+            <div className="group-heading"><b>Pending filter</b><code>Linked PR #12</code></div>
+            <div className="group-message"><ShowcaseAvatar bot="rivet" size={24} /><div><b>Files</b><p>app/feed.tsx · show pending requests</p></div></div>
+            <div className="group-message"><ShowcaseAvatar bot="echo" size={24} /><div><b>Review comment</b><p>What should the list show when all requests are resolved?</p></div></div>
+            <div className="group-message"><ShowcaseAvatar bot="juno" size={24} /><div><b>Published checks</b><p>Type check passed</p></div></div>
           </div>
         </article>
       </div>
@@ -675,8 +490,8 @@ const workspacePlaces = [
     status: "Ready",
     tone: "blue",
     updates: [
-      ["Scout", "Mapped the codebase", "9:12"],
-      ["Builder", "Dashboard plan ready", "9:08"],
+      ["Scout", "Imported activity-app", "9:12"],
+      ["Builder", "Opened filter thread", "9:08"],
       ["Reviewer", "Checked the changes", "8:45"],
     ],
   },
@@ -690,24 +505,24 @@ const workspacePlaces = [
     status: "Active",
     tone: "green",
     updates: [
-      ["Readcode", "Found the entry point", "9:14"],
-      ["You", "What handles checkout?", "9:11"],
-      ["Readcode", "Explained the flow", "9:06"],
+      ["Readcode", "Found the pending status", "9:14"],
+      ["You", "Which status needs approval?", "9:11"],
+      ["Readcode", "Explained the filter", "9:06"],
     ],
   },
   {
-    title: "alongside your code",
-    body: "Review a clear plan before the next change, with the relevant files in view.",
+    title: "in the desktop notch",
+    body: "Follow model requests, review suggested actions and return to the same thread from the desktop notch.",
     href: "#faq",
     action: "read the details",
-    host: "Review space",
+    host: "Desktop activity",
     detail: "You make the next move",
     status: "Preview",
     tone: "orange",
     updates: [
-      ["Planner", "Outlined three steps", "9:17"],
-      ["Scout", "Located the files", "9:12"],
-      ["Readcode", "Answer ready to review", "9:05"],
+      ["Planner", "Requested a status check", "9:17"],
+      ["Scout", "Reviewed the action", "9:12"],
+      ["Readcode", "Git status check finished", "9:05"],
     ],
   },
 ];
@@ -846,7 +661,7 @@ export default function Landing() {
           <p className="sub hero-agent-copy">
             <span className="hero-copy-line">
               {hero.subStart}{" "}
-              <span className="hero-agent-chip"><Image src="/landing/providers/openai.png" alt="" width={14} height={14} />chatgpt</span>,{" "}
+              <span className="hero-agent-chip"><Image src="/landing/providers/openai.png" alt="" width={14} height={14} />OpenAI</span>,{" "}
               <span className="hero-agent-chip"><Image src="/landing/providers/claude-color.png" alt="" width={14} height={14} />claude</span>,{" "}
               <span className="hero-agent-chip"><Image src="/landing/providers/gemini-color.png" alt="" width={14} height={14} />gemini</span>{" or "}
               <span className="hero-agent-chip"><Image src="/landing/providers/grok.png" alt="" width={14} height={14} />grok</span>{" "}
@@ -886,7 +701,7 @@ export default function Landing() {
                     Browser preview
                   </a>
                   <a href="#models" onClick={() => setPlatformMenuOpen(false)}>
-                    Python API details
+                    Model options
                   </a>
                 </div>
               )}

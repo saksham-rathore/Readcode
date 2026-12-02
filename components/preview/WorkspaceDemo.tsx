@@ -1,407 +1,121 @@
 ﻿"use client";
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowUp,
-  ArrowUpRight,
-  Check,
-  GitBranch,
-  MagnifyingGlass,
-  Pause,
-  Play,
-  Plus,
-} from "@phosphor-icons/react";
-import { ReadcodeLogo } from "@/components/ui";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowRight, ArrowUpRight, Check, GitBranch, Pause, Play } from "@phosphor-icons/react";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
-const agents = ["Readcode", "Builder", "Reviewer", "Scout", "Terminal"];
-const agentShapes: AgentShape[] = ["orange", "flower", "mech", "ghost", "hexagon"];
-const agentJumpIntervals = [10, 5, 15, 13, 23];
-const notes = [
-  "Your project, all in one place",
-  "Building your next idea",
-  "Ready for your review",
-  "Found the files you need",
-  "All checks passed",
-];
-const prompt = "Build a beautiful first-run dashboard.";
+
+const steps = [
+  { name: "Project", shape: "orange", tool: "Repository", title: "Build a filter for the activity feed", action: "Add the project", body: "Our feed mixes finished requests with actions waiting for approval. Start by importing the app folder, or clone a public repository.", artifact: "activity-app", lines: ["app/feed.tsx", "lib/activity.ts"], next: "Start a task thread" },
+  { name: "Thread", shape: "flower", tool: "Model selection", title: "Give the filter its own thread", action: "Ask your model", body: "Open a worktree for this task and choose a configured model. The thread saves the conversation while you work on its branch.", artifact: "Pending approvals filter", lines: ["You · How should the pending filter work?", "Model · Show only activities that still need a decision."], next: "Open the file" },
+  { name: "Files", shape: "ghost", tool: "File editor", title: "Wire up the Pending view", action: "Edit the feed", body: "Open the feed component in Files. Use the model’s suggestion to edit the list, then save the file in this thread’s worktree.", artifact: "app/feed.tsx", lines: ["const pending = activities.filter(", '  item => item.status === "pending"', ");"], next: "Inspect the diff" },
+  { name: "Changes", shape: "mech", tool: "Git diff", title: "Check what the filter changes", action: "Review and checkpoint", body: "Compare the old list with the new one. When the diff looks right, save a checkpoint so you can return to this version.", artifact: "app/feed.tsx", lines: ["− <Feed items={activities} />", "+ <Feed items={pending} />"], next: "See the desktop notch" },
+  { name: "Notch", shape: "hexagon", tool: "Desktop activity", title: "Check Git status from the notch", action: "Review an action", body: "On the desktop app, open the notch for this thread. Review a suggested Git status check there, or return to the full workspace.", artifact: "Suggested action", lines: ["Inspect Git status and recent commits"], next: "Replay walkthrough" },
+] satisfies { name: string; shape: AgentShape; tool: string; title: string; action: string; body: string; artifact: string; lines: string[]; next: string }[];
+
+function NotchPreview({ approved }: { approved: boolean }) {
+  return <svg className="rc-notch-art" viewBox="0 0 280 86" role="img" aria-label={approved ? "Desktop notch showing a finished Git status check" : "Desktop notch showing an action awaiting approval"}>
+    <rect x="1" y="1" width="278" height="84" rx="12" fill="#edf3ff" />
+    <path d="M16 10h248" stroke="#b3c7ed" />
+    <rect x="62" y="7" width="156" height="59" rx="15" fill="#20242d" />
+    <path d="M77 27h4v-4h8v4h4v12H77z" fill="#70deaa" />
+    <path d="M80 29h3v3h-3zm7 0h3v3h-3z" fill="white" />
+    <circle className="rc-notch-light" cx="201" cy="20" r="3" fill="#70deaa" />
+    <text x="101" y="33" fill="white" fontSize="10">Pending filter</text>
+    <text x="77" y="52" fill="#d3dcea" fontSize="9">{approved ? "Git status · finished" : "Git status · approval needed"}</text>
+  </svg>;
+}
+
+const motionQuery = "(prefers-reduced-motion: no-preference)";
+function subscribeToMotion(change: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+
 export default function WorkspaceDemo() {
   const scene = useRef<HTMLDivElement>(null);
-  const conversation = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(true);
-  const [interactive, setInteractive] = useState(false);
-  const [tick, setTick] = useState(0);
-  const [selected, setSelected] = useState(0);
-  const [draft, setDraft] = useState("");
-  const [message, setMessage] = useState("");
-  const [tab, setTab] = useState("Details");
-  const [review, setReview] = useState(true);
-  const [search, setSearch] = useState(false);
-  const [query, setQuery] = useState("");
+  const [index, setIndex] = useState(0);
+  const autoPlay = useSyncExternalStore(subscribeToMotion, () => window.matchMedia(motionQuery).matches, () => false);
+  const [playOverride, setPlaying] = useState<boolean | null>(null);
+  const playing = playOverride ?? autoPlay;
+  const [approved, setApproved] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(false);
   useEffect(() => {
-    const element = scene.current;
-    if (!playing || !element) return;
-
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let visible = false;
-    let timer: number | undefined;
-    const updatePlayback = () => {
+    if (!playing || !scene.current) return;
+    let timer: number;
+    const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
-      if (visible && !motion.matches) {
-        timer = window.setInterval(() => setTick((t) => (t + 1) % 160), 100);
-      }
-    };
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.intersectionRatio >= 0.2;
-        updatePlayback();
-      },
-      { threshold: 0.2 },
-    );
-    observer.observe(element);
-    motion.addEventListener("change", updatePlayback);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener("change", updatePlayback);
-      window.clearInterval(timer);
-    };
+      if (entry.isIntersecting) timer = window.setInterval(() => {
+        setIndex(i => (i + 1) % steps.length);
+        setApproved(false);
+      }, 8500);
+    }, { threshold: .2 });
+    observer.observe(scene.current);
+    return () => { observer.disconnect(); window.clearInterval(timer); };
   }, [playing]);
-  const phase =
-    tick < 20 ? 0 : tick < 70 ? 1 : tick < 90 ? 2 : tick < 120 ? 3 : 4;
-  const agent = !interactive && phase > 0 ? 1 : selected;
-  const typing =
-    !interactive && phase === 1
-      ? prompt.slice(0, Math.max(0, tick - 24))
-      : draft;
-  const sent = interactive ? message : phase >= 2 ? prompt : "";
-  const ready = Boolean(sent) && (interactive || phase === 4);
-
-  useEffect(() => {
-    const pane = conversation.current;
-    if (pane) pane.scrollTop = sent ? pane.scrollHeight : 0;
-  }, [sent, ready]);
-
-  const stop = () => {
-    setSelected(agent);
-    setMessage(sent);
-    setInteractive(true);
+  function select(i: number) {
     setPlaying(false);
-  };
-  const togglePlayback = () => {
-    if (interactive) {
-      setTick(0);
-      setInteractive(false);
-    }
-    setPlaying(!playing);
-  };
+    setIndex(i);
+    setApproved(false);
+  }
+  const step = steps[index];
   return (
-    <div
-      className={playing ? "rc-scene" : "rc-scene rc-paused"}
-      id="demo"
-      ref={scene}
-    >
+    <div id="demo" ref={scene} className={playing ? "rc-scene" : "rc-scene rc-paused"}>
       <div className="rc-window">
         <header className="rc-top">
-          <span className="rc-lights">
-            <i />
-            <i />
-            <i />
-          </span>
+          <span className="rc-lights" aria-hidden="true"><i /><i /><i /></span>
           <span>readcode</span>
-          <button
-            onClick={togglePlayback}
-            aria-label={playing ? "Pause animated demo" : "Play animated demo"}
-          >
-            {playing ? <Pause size={12} /> : <Play size={12} />} a live demo.
-            click around.
-          </button>
+          <button onClick={() => setPlaying(!playing)}>{playing ? <Pause size={12} /> : <Play size={12} />}{playing ? "Pause" : "Play"} walkthrough</button>
         </header>
         <div className="rc-body">
-          <aside className="rc-sidebar">
-            <div className="rc-tools">
-              <button
-                aria-label="Search agents"
-                onClick={() => {
-                  stop();
-                  setSearch(!search);
-                }}
-              >
-                <MagnifyingGlass size={19} />
-              </button>
-              <button
-                aria-label="New conversation"
-                onClick={() => {
-                  stop();
-                  setMessage("");
-                  setDraft("");
-                }}
-              >
-                <Plus size={20} />
-              </button>
-            </div>
-            {search && (
-              <input
-                className="rc-search"
-                aria-label="Find an agent"
-                placeholder="Find an agent"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            )}
-            {agents.map(
-              (name, i) =>
-                name.toLowerCase().includes(query.toLowerCase()) && (
-                  <button
-                    key={name}
-                    aria-label={name}
-                    className={`rc-agent tone-${i} ${agent === i ? "selected" : ""}`}
-                    onClick={() => {
-                      stop();
-                      setSelected(i);
-                    }}
-                  >
-                    <AgentAvatar type={agentShapes[i]} size={40} seed={i / 5} eyeVariant={i} jumpEvery={agentJumpIntervals[i]} />
-                    <span>
-                      <b>{name}</b>
-                      <small>{notes[i]}</small>
-                    </span>
-                    {agent === i && <i />}
-                  </button>
-                ),
-            )}
-            <div className="rc-project">
-              <GitBranch size={14} /> readcode-app <code>main</code>
-            </div>
-            <div className="rc-sidebar-foot">
-              <span>S</span> Personal workspace <i />
-            </div>
+          <aside className="rc-sidebar" aria-label="Walkthrough steps">
+            {steps.map((item, i) => <button key={item.name} aria-label={item.name} aria-current={index === i ? "step" : undefined} className={`rc-agent tone-${i} ${index === i ? "selected" : ""}`} onClick={() => select(i)}>
+              <AgentAvatar type={item.shape} size={40} seed={i / steps.length} />
+              <span><b>{item.name}</b><small>{item.action}</small></span>{index === i && <i />}
+            </button>)}
+            <div className="rc-project"><GitBranch size={14} /> activity-app</div>
+            <div className="rc-sidebar-foot">Example workspace</div>
           </aside>
-          <section className="rc-chat">
-            <div className="rc-chat-head">
-              <AgentAvatar type={agentShapes[agent]} size={24} seed={agent / 5} eyeVariant={agent} jumpEvery={agentJumpIntervals[agent]} />
-              <b>{agents[agent]}</b>
-              <i />
-            </div>
-            <div className="rc-conversation" ref={conversation}>
-              <div className="rc-timestamp">YOUR IDEAS. A LITTLE MOMENTUM.</div>
-              <div className="rc-bubble">
-                Your project is ready. What shall we build today?
+          <section className="rc-chat" aria-label="Example task">
+            <div className="rc-chat-head"><AgentAvatar type={step.shape} size={24} /><b>{step.name}</b><i /></div>
+            <div className="rc-conversation" key={index}>
+              <div className="rc-timestamp">ACTIVITY APP · STEP {index + 1} OF {steps.length}</div>
+              <div className="rc-bubble rc-outgoing">Add a Pending view so I can find requests that need my approval.</div>
+              <div className="rc-bubble rc-response"><strong>{step.title}</strong><p>{step.body}</p></div>
+              <div className="rc-result">
+                <div className="rc-result-title"><span><Check size={14} /></span><strong>{step.artifact}</strong></div>
+                {index === 4 && <NotchPreview approved={approved} />}
+                <div className="rc-example-lines">{step.lines.map(line => <code key={line}>{line}</code>)}</div>
+                {index === 4 && <button disabled={approved} onClick={() => { setPlaying(false); setApproved(true); }}>{approved ? "Finished · worktree clean after checkpoint" : "Approve example check"}</button>}
               </div>
-              <div className="rc-summary">
-                {[
-                  "Mapped your codebase",
-                  "Checked the latest changes",
-                  "Ready for your next idea",
-                ].map((text, i) => (
-                  <div key={text}>
-                    <span>{["Scout", "Reviewer", "Builder"][i]}</span>
-                    <span>{text}</span>
-                    <Check size={14} />
+              {(index === 0 || index === 3) && (
+                <div className="rc-result">
+                  <div className="rc-result-title"><strong>Activity feed preview</strong></div>
+                  <div className="rc-filter-options" role="group" aria-label="Filter example activity">
+                    {["All", "Pending"].map((label, i) => (
+                      <button key={label} aria-pressed={pendingOnly === Boolean(i)} onClick={() => {
+                        setPlaying(false);
+                        setPendingOnly(Boolean(i));
+                      }}>{label}</button>
+                    ))}
                   </div>
-                ))}
-              </div>
-              {sent ? (
-                <>
-                  <div className="rc-bubble rc-outgoing">{sent}</div>
-                  <div
-                    className="rc-bubble rc-response"
-                    key={ready ? "ready" : "working"}
-                  >
-                    {!ready ? (
-                      <span className="rc-thinking">
-                        Reading your files <i />
-                        <i />
-                        <i />
-                      </span>
-                    ) : (
-                      <>
-                        <strong>A clearer place to start.</strong>
-                        <p>
-                          Your projects, recent activity, and next steps in one
-                          simple dashboard.
-                        </p>
-                      </>
-                    )}
+                  <div className="rc-example-lines">
+                    <code>Git status check · awaiting approval</code>
+                    {!pendingOnly && <code>Model reply · finished</code>}
                   </div>
-                  {ready && (
-                    <div className="rc-result">
-                      <div className="rc-result-title">
-                        <span>
-                          <Check size={15} weight="bold" aria-hidden="true" />
-                        </span>
-                        <strong>Dashboard ready to review</strong>
-                      </div>
-                      <div className="rc-result-meta">
-                        <span>3 files changed</span>
-                        <span className="rc-result-diff">
-                          <span>+128</span>
-                          <span>-24</span>
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stop();
-                          setTab("Changes");
-                        }}
-                      >
-                        Review changes{" "}
-                        <ArrowUpRight size={15} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="rc-suggestion">
-                  <strong>Small idea. Great place to start.</strong>
-                  <p>
-                    Let&apos;s make your dashboard feel a little more like home.
-                  </p>
-                  <button
-                    onClick={() => {
-                      stop();
-                      setMessage(prompt);
-                    }}
-                  >
-                    <span>A</span> Build the dashboard <span>↗</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      stop();
-                      setTab("Project");
-                    }}
-                  >
-                    <span>B</span> Explore my codebase
-                  </button>
                 </div>
               )}
             </div>
-            <form
-              className="rc-composer"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (draft.trim()) {
-                  stop();
-                  setMessage(draft.trim());
-                  setDraft("");
-                }
-              }}
-            >
-              <Plus size={18} />
-              <input
-                aria-label="Message Readcode"
-                placeholder="Ask anything, build something."
-                value={typing}
-                onFocus={stop}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-              <button aria-label="Send message">
-                <ArrowUp size={18} />
-              </button>
-            </form>
+            <button className="rc-composer rc-next-step" onClick={() => select((index + 1) % steps.length)}>{step.next}<ArrowRight size={16} /></button>
           </section>
           <aside className="rc-details">
-            <div className="rc-identity">
-              <AgentAvatar type={agentShapes[agent]} size={78} seed={agent / 5} eyeVariant={agent} jumpEvery={agentJumpIntervals[agent]} />
-              <h3>{agents[agent]}</h3>
-              <p>Your coding companion.</p>
-            </div>
-            <div className="rc-detail-tabs">
-              {["Details", "Project", "Changes"].map((item) => (
-                <button
-                  key={item}
-                  className={tab === item ? "active" : ""}
-                  onClick={() => {
-                    stop();
-                    setTab(item);
-                  }}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-            {tab === "Details" ? (
-              <>
-                <h4>Workspace</h4>
-                <div className="rc-detail-card">
-                  <div>
-                    <span>
-                      <b>Review before applying</b>
-                      <small>You stay in control</small>
-                    </span>
-                    <button
-                      role="switch"
-                      aria-checked={review}
-                      aria-label="Review before applying"
-                      className={`rc-toggle ${review ? "on" : ""}`}
-                      onClick={() => {
-                        stop();
-                        setReview(!review);
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <span>
-                      <b>Project context</b>
-                      <small>Always in the loop</small>
-                    </span>
-                    <i className="rc-online" />
-                  </div>
-                </div>
-                <div className="rc-detail-card">
-                  <div>
-                    <b>Model</b>
-                    <span>✳ Codex</span>
-                  </div>
-                  <div>
-                    <b>Context</b>
-                    <span>8% used</span>
-                  </div>
-                  <div className="rc-meter">
-                    <i />
-                  </div>
-                  <small>Plenty of room for your next idea.</small>
-                </div>
-              </>
-            ) : (
-              <>
-                <h4>
-                  {tab === "Project" ? "readcode-app" : "Proposed changes"}
-                </h4>
-                <div className="rc-detail-card rc-files">
-                  <b>
-                    {tab === "Project" ? "Project files" : "Dashboard update"}
-                  </b>
-                  <span>app/page.tsx</span>
-                  <span>components/dashboard.tsx</span>
-                  <span>app/globals.css</span>
-                  <small>
-                    {tab === "Project"
-                      ? "Next.js / TypeScript"
-                      : "Demo changes · ready for review"}
-                  </small>
-                </div>
-              </>
-            )}
-            <p className="rc-details-foot">
-              A little help. A lot of possibility.
-            </p>
+            <div className="rc-identity"><AgentAvatar type={step.shape} size={78} /><h3>{step.tool}</h3><p>{step.action}</p></div>
+            <h4>Project details</h4>
+            <div className="rc-detail-card"><div><b>Repository</b><span>activity-app</span></div><div><b>Task</b><span>Pending filter</span></div></div>
+            <div className="rc-detail-card"><div><b>Workflow</b><span>{index + 1} / 5</span></div><div className="rc-meter"><i style={{width: `${(index + 1) * 20}%`}} /></div><small>{step.title}</small></div>
+            <a className="rc-workspace-link" href="/workspace">Open your workspace <ArrowUpRight size={14} /></a>
           </aside>
         </div>
-        {!interactive && (
-          <div className={`rc-cursor phase-${phase}`} aria-hidden="true">
-            <svg width="25" height="30" viewBox="0 0 25 30">
-              <path
-                d="M3 2L22 17L13 18L9 27Z"
-                fill="#24242b"
-                stroke="white"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>
-              <ReadcodeLogo width={19} height={19} /> you
-            </span>
-          </div>
-        )}
       </div>
     </div>
   );

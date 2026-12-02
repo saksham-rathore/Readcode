@@ -193,3 +193,21 @@
 }
 
 .lp .rc-paused .rc-thinking i { animation-play-state: paused; }
+.lp .rc-notch-art { display: block; width: min(100%, 280px); margin: 12px auto; }
+.lp .rc-example-lines { display: grid; gap: 6px; padding: 12px 0 2px; }
+.lp .rc-example-lines code { overflow-wrap: anywhere; font: 11px/1.55 var(--mono), monospace; }
+.lp .rc-next-step { justify-content: space-between; color: #245dc4; cursor: pointer; }
+.lp .rc-workspace-link { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; }
+.lp .rc-identity + h4 { margin-top: 28px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp .rc-notch-light { animation: rc-notch-pulse 1.8s ease-in-out infinite alternate; }
+  .lp .rc-paused .rc-notch-light { animation-play-state: paused; }
+  @keyframes rc-notch-pulse { to { opacity: .45; } }
+}
+@media (max-width: 560px) {
+  .lp .rc-agent > .pixel-bot { display: inline-block; }
+  .lp .rc-top button { display: inline-flex; }
+}
+.lp .rc-filter-options { display: flex; gap: 6px; margin-top: 9px; }
+.lp .rc-filter-options button { width: auto; min-height: 28px; padding: 4px 12px; background: #f3f3f5; color: #575461; }
+.lp .rc-filter-options button[aria-pressed="true"] { color: #154eac; background: #e4efff; }

@@ -3,7 +3,7 @@ export const brand = { name: "readcode", tagline: "an AI coding workspace for yo
 
 export const nav = [
   { label: "features", href: "#features" },
-  { label: "download", href: "#demo" },
+  { label: "walkthrough", href: "#demo" },
   { label: "pricing", href: "#pricing" },
   { label: "FAQs", href: "#faq" },
 ];
@@ -12,12 +12,12 @@ export const navCta = { label: "sign in", href: "/sign-in" };
 
 export const hero = {
   title: "From idea to code",
-  subStart: "your own crew of ai helpers, on the",
-  subEnd: "you already use.",
-  subDetail: "each has its own computer and memory, so it gets real work done.",
-  primary: { label: "download for free", href: "#demo" },
+  subStart: "Work on a repository with",
+  subEnd: "in a task thread.",
+  subDetail: "Edit files on a task branch, review the diff and save a checkpoint.",
+  primary: { label: "try the walkthrough", href: "#demo" },
   secondary: { label: "star on gitHub", href: "https://github.com/saksham-rathore/Readcode" },
-  hint: "free for personal use. add your own models.",
+  hint: "Explore the example below, or sign in to open your own workspace.",
 };
 
 export const features = [
@@ -45,12 +45,12 @@ export const plans = [
 
 export const faq = [
   { q: "is readcode really free?", a: "The current prototype is free to explore. Paid Plus and Pro plans shown above are design concepts, not available subscriptions." },
-  { q: "what is readcode?", a: "Readcode is an AI coding workspace prototype for organizing projects, asking questions, and reviewing a clear next step." },
-  { q: "which AI does it use?", a: "The backend calls an OpenAI-compatible chat API. You can configure the model name and API base URL on the server." },
-  { q: "can it work on my repository?", a: "Repository connection and file indexing are planned. The current prototype supports project workspaces and conversations." },
-  { q: "where does my data go?", a: "Prompts sent through the chat API go to the AI provider configured on your backend. Repository files are not connected to the current prototype." },
+  { q: "what is readcode?", a: "Readcode brings model conversations, Git worktrees, file edits and code review into one project workspace." },
+  { q: "which AI does it use?", a: "Choose an available model per thread. Your server can configure OpenAI, Anthropic, Gemini, Groq, xAI or a custom endpoint." },
+  { q: "can it work on my repository?", a: "Yes. Import a folder or clone a supported public Git repository, then open a worktree for the task." },
+  { q: "where does my data go?", a: "Prompts sent through the chat API go to the AI provider configured on your backend. Imported files and Git worktrees are stored on the server running Readcode." },
   { q: "how is this different from a chatbot?", a: "The project workspace keeps each conversation tied to its project, so questions and answers stay together." },
-  { q: "can it edit or push code?", a: "Not yet. The current chat endpoint returns text; file edits, terminal access, and Git actions are planned capabilities." },
+  { q: "can it edit or push code?", a: "You can edit files in a thread worktree, inspect the diff and save a local checkpoint. A checkpoint does not push to your remote." },
   { q: "can I run it on my own server?", a: "The repository includes a Python backend and a Next.js frontend you can run yourself. Hosted plans are still being explored." },
 ];
 
