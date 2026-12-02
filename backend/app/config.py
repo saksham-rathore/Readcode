@@ -38,9 +38,12 @@ class Settings(BaseSettings):
     trusted_hosts: str = "localhost,127.0.0.1"
     workspace_dir: str = "./data/workspaces"
     workspace_agents: dict[str, WorkspaceAgent] = Field(default_factory=dict)
+    custom_agent_encryption_key: SecretStr = SecretStr("")
     model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
     daily_token_budget: PositiveInt | None = None
     weekly_token_budget: PositiveInt | None = None
+    daily_cost_budget_usd: float | None = Field(default=None, gt=0)
+    weekly_cost_budget_usd: float | None = Field(default=None, gt=0)
     oauth_app_origin: str = "http://localhost:3000"
     google_client_id: str = ""
     google_client_secret: SecretStr = SecretStr("")

@@ -34,6 +34,19 @@ class AccountSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class CustomAgent(Base):
+    __tablename__ = "custom_agents"
+    __table_args__ = (Index("ix_custom_agents_owner", "owner_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    owner_id: Mapped[str] = mapped_column(String(128))
+    label: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(120))
+    base_url: Mapped[str] = mapped_column(String(2048))
+    protocol: Mapped[str] = mapped_column(String(16))
+    encrypted_api_key: Mapped[str] = mapped_column(Text)
+
+
 class Project(Base):
     __tablename__ = "projects"
     __table_args__ = (Index("ix_projects_owner_updated", "owner_id", "updated_at"),)

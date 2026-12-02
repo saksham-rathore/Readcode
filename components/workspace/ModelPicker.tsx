@@ -1,20 +1,22 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon, RobotIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import type { Agent } from "./api";
 
-export default function ModelPicker({ agents, error, selectedId, locked, onSelect }: {
+export default function ModelPicker({ agents, error, selectedId, locked, onSelect, openRequest = 0 }: {
   agents: Agent[] | null;
   error: string;
   selectedId: string;
   locked: boolean;
   onSelect: (agentId: string) => void;
+  openRequest?: number;
 }) {
   const portalContainer = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
   const selected = agents?.find(agent => agent.id === selectedId);
   const missing = agents && !selected;
   const query = search.trim().toLowerCase();
@@ -29,9 +31,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
     <div className="workspace-model-control" ref={portalContainer}>
       <Popover.Root open={open} onOpenChange={changeOpen}>
         <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
-          <RobotIcon size={17} />
           <span>{selected?.model ?? "Models"}</span>
-          {selected && !selected.available && <small>Setup required</small>}
           <CaretDownIcon size={13} />
         </Popover.Trigger>
         <Popover.Portal container={portalContainer}>

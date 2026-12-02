@@ -14,9 +14,10 @@ from sqlalchemy.exc import IntegrityError
 
 from .auth import ACCOUNT_OWNER_PREFIX, ActiveSession, Database
 from .config import get_settings
-from .model_providers import complete, get_model, model_catalog
+from .model_providers import complete, model_catalog
+from .custom_agents import cipher, public_id, require_agent
 from .model_usage import UsageSummary, summarize_usage, usage_record
-from .models import Conversation, ConversationTask, LinkedPullRequest, Message, Project, SideConversation, WorkspaceActivity, now_utc
+from .models import Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, Project, SideConversation, WorkspaceActivity, now_utc
 from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .pr_review import ApplyEdit, PublishComment, RetryCI, ReviewHost, ReviewRepository, ReviewRequest, Suggestion, edited_content, revision
 from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
@@ -151,11 +152,6 @@ async def action_repository(thread_id: UUID | None, project: Project, owner: str
     return thread_repo(thread)
 
 
-def require_agent(agent_id: str) -> None:
-    if agent_id not in model_catalog(get_settings()):
-        raise HTTPException(422, "Choose a configured workspace agent.")
-
-
 def describe_thread(thread: Conversation, task: ConversationTask | None, preview: str = "", preview_role: str | None = None) -> ThreadRead:
     return ThreadRead(
         id=thread.id, project_id=thread.project_id, title=thread.title, updated_at=thread.updated_at,
@@ -166,13 +162,41 @@ def describe_thread(thread: Conversation, task: ConversationTask | None, preview
 
 
 @router.get("/agents", response_model=list[WorkspaceModelRead])
-async def list_agents(_: Owner):
-    return [
+async def list_agents(owner: Owner, db: Database):
+    agents = [
         WorkspaceModelRead(
             id=agent_id, label=model.label, model=model.model, available=model.available,
         )
         for agent_id, model in model_catalog(get_settings()).items()
     ]
+    custom = await db.scalars(select(CustomAgent).where(CustomAgent.owner_id == owner).order_by(CustomAgent.label))
+    agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True) for agent in custom)
+    return agents
+
+
+class CustomAgentInput(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+    model: str = Field(min_length=1, max_length=120)
+    base_url: str = Field(min_length=1, max_length=2048)
+    api_key: str = Field(min_length=1, max_length=2048)
+    protocol: Literal["openai", "anthropic"] = "openai"
+
+
+@router.post("/agents", response_model=WorkspaceModelRead, status_code=201)
+async def create_custom_agent(payload: CustomAgentInput, owner: Owner, db: Database):
+    from pydantic import HttpUrl, TypeAdapter
+    try:
+        url = TypeAdapter(HttpUrl).validate_python(payload.base_url)
+    except ValidationError:
+        raise HTTPException(422, "Enter a valid HTTPS endpoint URL.") from None
+    if url.scheme != "https" and url.host not in {"localhost", "127.0.0.1"}:
+        raise HTTPException(422, "Use HTTPS for a remote endpoint.")
+    agent = CustomAgent(owner_id=owner, label=payload.label.strip(), model=payload.model.strip(),
+                        base_url=str(url), protocol=payload.protocol,
+                        encrypted_api_key=cipher(get_settings()).encrypt(payload.api_key.encode()).decode())
+    db.add(agent)
+    await db.commit()
+    return WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True)
 
 
 @router.get("/usage", response_model=UsageSummary)
@@ -247,7 +271,7 @@ async def list_threads(project: ProjectAccess, owner: Owner, db: Database):
 
 @router.post("/projects/{project_id}/threads", response_model=ThreadRead, status_code=201)
 async def create_thread(payload: ThreadCreate, project: ProjectAccess, owner: Owner, db: Database):
-    require_agent(payload.agent_id)
+    await require_agent(db, owner, get_settings(), payload.agent_id)
     # Lock the project so concurrent creates cannot choose the same next avatar.
     await db.scalar(select(Project).where(Project.id == project.id).with_for_update())
     previous = await db.execute(select(Conversation, ConversationTask).join(ConversationTask).where(
@@ -288,7 +312,7 @@ async def side_chat(thread: ThreadAccess, db: Database):
 
 @router.post("/threads/{thread_id}/side-chat", response_model=ThreadHistory)
 async def open_side_chat(payload: OpenSideChat, thread: ThreadAccess, db: Database, owner: Owner):
-    require_agent(payload.agent_id)
+    await require_agent(db, owner, get_settings(), payload.agent_id)
     parent_id = thread.id
     link = await db.get(SideConversation, parent_id)
     if link is not None:
@@ -421,7 +445,7 @@ async def act_on_pull_request_review(
         return await run_in_threadpool(call_repository, repo.apply, payload)
 
     settings = get_settings()
-    model = get_model(settings, agent_id)
+    model = await require_agent(db, owner, settings, agent_id)
     head, files, comments = await asyncio.gather(host.head(), host.files(), host.comments(), return_exceptions=True)
     for result in (head, files):
         if isinstance(result, BaseException):
@@ -461,8 +485,8 @@ async def act_on_pull_request_review(
 
 
 @router.post("/threads/{thread_id}/task", response_model=ThreadRead)
-async def update_task(payload: ThreadTask, thread: ThreadAccess, db: Database):
-    require_agent(payload.agent_id)
+async def update_task(payload: ThreadTask, thread: ThreadAccess, db: Database, owner: Owner):
+    await require_agent(db, owner, get_settings(), payload.agent_id)
     task = await db.get(ConversationTask, thread.id)
     if task is None:
         task = ConversationTask(conversation_id=thread.id, avatar=describe_thread(thread, None).avatar)
@@ -474,8 +498,8 @@ async def update_task(payload: ThreadTask, thread: ThreadAccess, db: Database):
 
 
 @router.post("/threads/{thread_id}/agent", response_model=ThreadRead)
-async def update_agent(payload: AgentSelection, thread: ThreadAccess, db: Database):
-    require_agent(payload.agent_id)
+async def update_agent(payload: AgentSelection, thread: ThreadAccess, db: Database, owner: Owner):
+    await require_agent(db, owner, get_settings(), payload.agent_id)
     task = await db.get(ConversationTask, thread.id)
     if task is None:
         task = ConversationTask(conversation_id=thread.id, agent_id=payload.agent_id, status="open", avatar=describe_thread(thread, None).avatar)

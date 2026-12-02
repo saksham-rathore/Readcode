@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeftIcon, ChatsIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
+import type { Agent } from "./api";
 
 const avatars: { value: string; shape: AgentShape; label: string }[] = [
   { value: "clover", shape: "clover", label: "Clover" },
@@ -13,7 +14,7 @@ const avatars: { value: string; shape: AgentShape; label: string }[] = [
   { value: "star", shape: "star", label: "Star" },
 ];
 
-function ProfileSetup() {
+export function ProfileSetup() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState("clover");
@@ -78,6 +79,46 @@ const shortcuts = [
 
 export type ShortcutKey = (typeof shortcuts)[number]["key"];
 
+export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void }) {
+  const [label, setLabel] = useState("");
+  const [model, setModel] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [protocol, setProtocol] = useState<"openai" | "anthropic">("openai");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/workspace/agents", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: label.trim(), model: model.trim(), base_url: baseUrl.trim(), api_key: apiKey, protocol }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message ?? "Could not save your agent.");
+      setApiKey("");
+      setMessage("Agent saved. It is now available in the model picker.");
+      onCreated(data as Agent);
+    } catch (cause) { setMessage((cause as Error).message); }
+    finally { setSaving(false); }
+  }
+
+  return <form className="workspace-profile workspace-agent-setup" onSubmit={save}>
+    <strong>Set up your own agent</strong>
+    <small>Connect a model with your API key. Your key is stored encrypted and is never shown again.</small>
+    <label>Agent name<input required maxLength={80} value={label} placeholder="My agent" onChange={event => setLabel(event.target.value)} /></label>
+    <label>Model ID<input required maxLength={120} value={model} placeholder="Your model ID" onChange={event => setModel(event.target.value)} /></label>
+    <label>API endpoint<input required type="url" maxLength={2048} value={baseUrl} placeholder="https://api.example.com/v1" onChange={event => setBaseUrl(event.target.value)} /></label>
+    <label>Protocol<select value={protocol} onChange={event => setProtocol(event.target.value as "openai" | "anthropic")}><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic Messages</option></select></label>
+    <label>API key<input required type="password" maxLength={2048} autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} /></label>
+    <button className="workspace-profile-save" disabled={saving}>{saving ? "Saving…" : "Save agent"}</button>
+    {message && <small role="status">{message}</small>}
+  </form>;
+}
+
 export default function ShortcutGuide({ open, onClose, onSelect, onBack, active, hasProject, children }: {
   open: boolean;
   active: ShortcutKey | null;
@@ -111,7 +152,6 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, active,
       </button>
       {active && <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>}
       <div className="workspace-shortcuts-content">
-        {!active && <ProfileSetup />}
         <h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{title}</h2>
         {active ? children : <ul className="workspace-shortcuts-list" role="list">
           {shortcuts.map(({ key, title, icon: Icon }) => (

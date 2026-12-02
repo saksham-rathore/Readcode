@@ -17,7 +17,8 @@ from .workspace_actions import ACTION_DESCRIPTIONS, ActionSuggestion, available_
 from .workspace_activity import record_activity
 from .config import get_settings
 from .database import Base, engine, get_session
-from .model_providers import complete, get_model
+from .model_providers import complete
+from .custom_agents import require_agent
 from .model_usage import usage_record
 from .models import Conversation, ConversationTask, Message, Project, WorkspaceActivity
 from .schemas import ChatRequest, ChatResponse, ProjectCreate, ProjectRead
@@ -120,7 +121,7 @@ async def chat(payload: ChatRequest, request: Request, owner_id: str = Depends(r
             project = await session.scalar(select(Project).where(Project.id == conversation.project_id, Project.owner_id == owner_id))
     task = await session.get(ConversationTask, conversation.id) if conversation else None
     agent_id = task.agent_id if task else "default"
-    model = get_model(settings, agent_id)
+    model = await require_agent(session, owner_id, settings, agent_id)
     if conversation is None:
         conversation = Conversation(owner_id=owner_id, project_id=project.id if project else None, title=payload.prompt[:72])
         session.add(conversation)
@@ -148,7 +149,7 @@ async def suggest_workspace_action(
     actions = available_actions(project.repository_url, repo)
     if not actions:
         raise HTTPException(409, "Connect a repository or open a thread worktree to use workspace actions.")
-    model = get_model(settings, payload.agent_id)
+    model = await require_agent(db, owner, settings, payload.agent_id)
     await db.commit()
     options = "\n".join(f"{action}: {ACTION_DESCRIPTIONS[action]}" for action in actions)
     prompt = (

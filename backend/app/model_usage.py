@@ -28,9 +28,18 @@ class TokenBudget(BaseModel):
     resets_at: datetime
 
 
+class CostBudget(BaseModel):
+    period: str
+    limit_usd: float
+    used_usd: float
+    partial: bool
+    resets_at: datetime
+
+
 class UsageSummary(BaseModel):
     models: list[ModelTotals]
     budgets: list[TokenBudget]
+    cost_budgets: list[CostBudget]
 
 
 def usage_record(owner: str, model: Model, completion: Completion, settings: Settings) -> ModelUsage:
@@ -68,15 +77,22 @@ async def summarize_usage(db: AsyncSession, owner: str, settings: Settings) -> U
         ("Daily", settings.daily_token_budget, today, timedelta(days=1)),
         ("Weekly", settings.weekly_token_budget, today - timedelta(days=today.weekday()), timedelta(days=7)),
     )
-    budgets = []
-    for period, limit, start, duration in periods:
-        if limit is None:
+    budgets: list[TokenBudget] = []
+    cost_budgets: list[CostBudget] = []
+    for period, token_limit, start, duration in periods:
+        cost_limit = settings.daily_cost_budget_usd if period == "Daily" else settings.weekly_cost_budget_usd
+        if token_limit is None and cost_limit is None:
             continue
         end = start + duration
-        used, complete, requests = (await db.execute(select(
+        used, complete, cost, priced, requests = (await db.execute(select(
             func.sum(func.coalesce(ModelUsage.input_tokens, 0) + func.coalesce(ModelUsage.output_tokens, 0)),
             func.count(tokens),
+            func.sum(ModelUsage.estimated_cost_usd),
+            func.count(ModelUsage.estimated_cost_usd),
             func.count(),
         ).where(owned, ModelUsage.created_at >= start, ModelUsage.created_at < end))).one()
-        budgets.append(TokenBudget(period=period, limit=limit, used=used or 0, partial=complete < requests, resets_at=end))
-    return UsageSummary(models=models, budgets=budgets)
+        if token_limit is not None:
+            budgets.append(TokenBudget(period=period, limit=token_limit, used=used or 0, partial=complete < requests, resets_at=end))
+        if cost_limit is not None:
+            cost_budgets.append(CostBudget(period=period, limit_usd=cost_limit, used_usd=cost or 0, partial=priced < requests, resets_at=end))
+    return UsageSummary(models=models, budgets=budgets, cost_budgets=cost_budgets)

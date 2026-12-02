@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, StopIcon, SunIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { ReadcodeLogo } from "@/components/ui";
-import { AgentAvatar } from "@/components/ui/AgentAvatar";
+import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
-import ModelUsage from "./ModelUsage";
 import ProjectSourcePicker from "./ProjectSourcePicker";
+import ProfileDialog from "./ProfileDialog";
+import SidebarUsage from "./SidebarUsage";
 import ShortcutGuide, { type ShortcutKey } from "./ShortcutGuide";
 import WorkspaceActions from "./WorkspaceActions";
 import WorkspacePreview from "./WorkspacePreview";
@@ -22,6 +23,7 @@ import "./workspace.css";
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 type Theme = "light" | "dark";
+type Account = { email: string; display_name: string | null; avatar: string };
 type SpeechCapture = {
   lang: string;
   continuous: boolean;
@@ -57,6 +59,7 @@ function MessageContent({ content }: { content: string }) {
 export default function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[] | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
   const [modelError, setModelError] = useState("");
   const [projectId, setProjectId] = useState("");
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -72,25 +75,24 @@ export default function Workspace() {
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [creatingThread, setCreatingThread] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const [savingTask, setSavingTask] = useState(false);
   const [draftAgent, setDraftAgent] = useState("default");
+  const [setupPrompt, setSetupPrompt] = useState<"project" | "agent" | null>(null);
+  const [modelPickerRequest, setModelPickerRequest] = useState(0);
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showNav, setShowNav] = useState(false);
   const [repoPreference, setRepoPreference] = useState<boolean>();
   const [repoTab, setRepoTab] = useState<RepositoryTab>("files");
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
   const [showTerminal, setShowTerminal] = useState(false);
-  const [theme, setTheme] = useState<Theme>();
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
   const desktop = useReadcodeDesktop();
-  const preferredTheme = theme ?? browserTheme;
-  const dark = preferredTheme === "dark";
   const messages = useRef<HTMLDivElement>(null);
+  const threadSearch = useRef<HTMLInputElement>(null);
   const shell = useRef<HTMLElement>(null);
-  const shortcutsToggle = useRef<HTMLButtonElement>(null);
-  const terminalToggle = useRef<HTMLButtonElement>(null);
   const createdThreadId = useRef("");
   const speech = useRef<SpeechCapture | null>(null);
 
@@ -101,7 +103,18 @@ export default function Workspace() {
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
+  useEffect(() => { if (searchOpen) threadSearch.current?.focus(); }, [searchOpen]);
+  const userAvatar: AgentShape = account?.avatar === "cat" ? "orange" : (["clover", "ghost", "flower", "mech", "square", "hexagon", "star"] as const).includes(account?.avatar as "clover") ? account!.avatar as AgentShape : "clover";
   useEffect(() => () => { speech.current?.abort(); speech.current = null; }, [draftId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/account", { signal: controller.signal, cache: "no-store" })
+      .then(response => response.json())
+      .then(data => { if (!controller.signal.aborted && data.account) setAccount(data.account); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [showShortcuts, showProfile]);
 
   function toggleMicrophone() {
     if (speech.current) {
@@ -283,7 +296,6 @@ export default function Workspace() {
       case "T":
         setShowTerminal(true);
         setShowShortcuts(false);
-        terminalToggle.current?.focus();
         break;
       case "F":
       case "D":
@@ -297,13 +309,15 @@ export default function Workspace() {
 
   function closeShortcuts() {
     setShowShortcuts(false);
-    shortcutsToggle.current?.focus();
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = prompt.trim();
+    if (text && !project) { setSetupPrompt("project"); return; }
+    if (text && !modelAvailable) { setSetupPrompt("agent"); return; }
     if (!canSend) return;
+    setSetupPrompt(null);
     speech.current?.stop();
     let id = threadId;
     setChatErrors(items => ({ ...items, [draftId]: "" }));
@@ -347,18 +361,6 @@ export default function Workspace() {
     }
   }
 
-  async function signOut() {
-    setLoggingOut(true);
-    try {
-      const response = await fetch("/api/account", { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not sign out. Try again.");
-      window.location.replace("/sign-in");
-    } catch (error) {
-      setNotice((error as Error).message);
-      setLoggingOut(false);
-    }
-  }
-
 
   function renderThreads(items: Thread[]) {
     return (
@@ -374,7 +376,7 @@ export default function Workspace() {
               <span className="workspace-thread-copy"><strong>{item.title}</strong><span className="workspace-thread-preview" data-waiting={!replying(item.id) && item.task_status === "open" && item.preview_role === "assistant"}>
                 {replying(item.id) ? "Working on your request…" : item.preview ? `${item.preview_role === "assistant" && item.task_status === "open" ? "Waiting for you · " : ""}${item.preview}` : "Start a conversation"}
               </span></span>
-              {(replying(item.id) || item.task_status === "in_progress" || (item.task_status === "open" && item.preview_role === "assistant")) && <span className="workspace-thread-dot" data-state={replying(item.id) || item.task_status === "in_progress" ? "working" : "waiting"} aria-hidden="true" />}
+              {(replying(item.id) || item.task_status === "in_progress" || (item.task_status === "open" && item.preview_role === "assistant")) && <span className="workspace-thread-dot" data-state={replying(item.id) || item.task_status === "in_progress" ? "working" : "waiting"} title={replying(item.id) || item.task_status === "in_progress" ? "Working" : "Waiting for you"} aria-label={replying(item.id) || item.task_status === "in_progress" ? "Working" : "Waiting for you"} />}
             </button>
           </li>
         ))}
@@ -382,7 +384,7 @@ export default function Workspace() {
     );
   }
 
-  const canSend = project && prompt.trim() && modelAvailable && !creatingThread && !pending[threadId] && !savingTask && (!threadId || history);
+  const canSend = Boolean(prompt.trim()) && !loading && !creatingThread && !pending[threadId] && !savingTask && (!threadId || history);
 
   function addToDraft(content: string) {
     const next = prompt ? `${prompt}\n\n${content}` : content;
@@ -392,37 +394,11 @@ export default function Workspace() {
   }
 
   return (
-    <main className="workspace-shell" data-theme={preferredTheme} ref={shell}>
+    <main className="workspace-shell" data-theme={browserTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
-        <Link className="workspace-brand" href="/"><ReadcodeLogo width={31} height={31} /> Readcode</Link>
-        <div className="workspace-sidebar-tools">
-          <label className="workspace-search">
-            <MagnifyingGlassIcon size={16} />
-            <input type="search" aria-label="Search threads" placeholder="Search" value={search} onChange={event => setSearch(event.target.value)} />
-          </label>
-          <ProjectSourcePicker open={adding} onOpenChange={setAdding} disabled={loading || creatingThread} portal={shell} onCreated={addProject} />
-          <button className="workspace-icon" disabled={!project || creatingThread} aria-label="New thread" title="New thread" onClick={() => { setThreadId(""); setShowNav(false); }}><NotePencilIcon size={17} /></button>
-        </div>
-        {loading && <p className="workspace-muted">Loading projects…</p>}
-        <div className="workspace-thread-scroll">
-          {renderThreads(visibleThreads)}
-          {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
-        </div>
-        <footer className="workspace-nav-footer">
-          <button className="workspace-icon" onClick={signOut} disabled={loggingOut} aria-label="Sign out" title="Sign out"><SignOutIcon size={17} /></button>
-          <ModelUsage portal={shell} />
-          {project && <button className="workspace-icon" aria-label="Repository" title="Repository" aria-expanded={showRepo} onClick={() => {
-            setRepositoryOpen(!showRepo);
-            setShowNav(false);
-          }}><GitBranchIcon size={17} /></button>}
-        </footer>
-      </aside>
-
-      <div className="workspace-frame">
-      <header className="workspace-bar">
-        <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
-        <label className="workspace-project-select">
-          <FolderSimpleIcon size={15} />
+        <Link className="workspace-brand" href="/"><ReadcodeLogo width={30} height={30} /><span>Readcode</span></Link>
+        <label className="workspace-nav-project-select">
+          <FolderSimpleIcon size={15} aria-hidden="true" />
           <select aria-label="Project" value={projectId} disabled={creatingThread || !projects.length} onChange={event => {
             setProjectId(event.target.value);
             setThreadId("");
@@ -432,8 +408,27 @@ export default function Workspace() {
             {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <span className="workspace-slash" aria-hidden="true">/</span>
-        <strong className="workspace-location">{thread?.title ?? "New thread"}</strong>
+        <div className="workspace-sidebar-tools" data-search-open={searchOpen}>
+          <button type="button" className="workspace-icon workspace-round-action" aria-label={searchOpen ? "Close thread search" : "Search threads"} title={searchOpen ? "Close search" : "Search threads"} aria-expanded={searchOpen} onClick={() => { if (searchOpen) setSearch(""); setSearchOpen(value => !value); }}><MagnifyingGlassIcon size={18} /></button>
+          <input ref={threadSearch} className="workspace-search-input" type="search" aria-label="Search threads" placeholder="Search threads" value={search} disabled={!searchOpen} tabIndex={searchOpen ? 0 : -1} onChange={event => setSearch(event.target.value)} />
+          <ProjectSourcePicker open={adding} onOpenChange={setAdding} disabled={loading || creatingThread} portal={shell} onCreated={addProject} />
+          <button className="workspace-icon workspace-round-action" disabled={!project || creatingThread} aria-label="New thread" title="New thread" onClick={() => { setThreadId(""); setShowNav(false); }}><NotePencilIcon size={19} /></button>
+        </div>
+        {loading && <p className="workspace-muted">Loading projects…</p>}
+        <div className="workspace-thread-scroll">
+          {renderThreads(visibleThreads)}
+          {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
+        </div>
+        <button type="button" className="workspace-user-footer" aria-label="Open your profile and agent setup" onClick={() => { setShowProfile(true); setShowNav(false); }}>
+          <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
+          <span className="workspace-user-footer-copy"><strong>{account?.display_name || account?.email?.split("@")[0] || "Your account"}</strong><small>Profile and agent setup</small></span>
+          <CaretDownIcon className="workspace-user-footer-arrow" size={14} aria-hidden="true" />
+        </button>
+      </aside>
+
+      <div className="workspace-frame">
+      <header className="workspace-bar">
+        <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
         {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
           portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
         <div className="workspace-bar-panels">
@@ -443,28 +438,17 @@ export default function Workspace() {
             }).catch(() => setNotice("Could not open Universal Notch."))}>
             <PictureInPictureIcon size={17} /><span>Open Notch</span>
           </button>}
-          <button type="button" className="workspace-icon workspace-theme-toggle" aria-label="Dark mode" aria-pressed={dark}
-            title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => {
-              const nextTheme = dark ? "light" : "dark";
-              setTheme(nextTheme);
-              try { localStorage.setItem(themeKey, nextTheme); } catch { /* Keep the choice for this visit. */ }
-            }}>{dark ? <SunIcon size={17} /> : <MoonIcon size={17} />}</button>
           {project && <button className="workspace-icon workspace-repo-toggle" aria-label="Toggle repository panel" title="Repository tools" aria-expanded={showRepo} onClick={() => setRepositoryOpen(!showRepo)}><GitBranchIcon size={17} /></button>}
-          <button type="button" ref={terminalToggle} className="workspace-icon" aria-label="Toggle terminal panel" title="Terminal" aria-expanded={showTerminal} aria-controls="workspace-terminal" onClick={() => {
-            setShowTerminal(value => !value);
-            setShowNav(false);
-          }}><SidebarSimpleIcon size={18} style={{ rotate: "-90deg" }} /></button>
-          <button type="button" ref={shortcutsToggle} className="workspace-icon" aria-label="Toggle shortcuts panel" title="Shortcuts" aria-expanded={showShortcuts} aria-controls="workspace-shortcuts" onClick={() => {
-            setShowShortcuts(value => !value);
-            setActiveSurface(null);
-            setShowNav(false);
-          }}><SidebarSimpleIcon size={18} style={{ transform: "scaleX(-1)" }} /></button>
         </div>
       </header>
 
       <div className="workspace-layout">
         {notice && <p className="workspace-alert workspace-notice" role="alert">{notice}</p>}
         <section className="workspace-chat" aria-label="Coding chat" data-empty={!thread || history?.messages.length === 0}>
+          {account && <button type="button" className="workspace-identity-pill" aria-label="Open Readcode sidebar" onClick={() => { setShowShortcuts(true); setActiveSurface(null); }}>
+            <span className="workspace-identity-pill-avatar"><AgentAvatar type={userAvatar} size={30} /></span>
+            <span>Readcode</span>
+          </button>}
           {(!thread || history?.messages.length === 0) && (
             <div className="workspace-welcome">
               <h1>{project ? `What should we build in ${project.name}?` : "What should we build?"}</h1>
@@ -487,14 +471,24 @@ export default function Workspace() {
           <form className="workspace-composer" onSubmit={send}>
             {chatErrors[draftId] && <p className="workspace-alert" role="alert">{chatErrors[draftId]}</p>}
             {micError && <p className="workspace-alert" role="alert">{micError}</p>}
+            {setupPrompt && <div className="workspace-setup-popup" role="alert" aria-live="assertive">
+              <span className="workspace-setup-avatar"><AgentAvatar type={thread?.avatar ?? "clover"} size={48} state="working" /></span>
+              <div className="workspace-setup-copy"><strong>Agent setup required</strong><span>{setupPrompt === "project" ? "Choose a project or Git repository to get started." : "Choose an available model to send your message."}</span></div>
+              <button type="button" className="workspace-setup-action" onClick={() => {
+                if (setupPrompt === "project") setAdding(true);
+                else setModelPickerRequest(value => value + 1);
+                setSetupPrompt(null);
+              }}>{setupPrompt === "project" ? "Add project" : "Choose model"}</button>
+              <button type="button" className="workspace-setup-close" aria-label="Dismiss setup notice" onClick={() => setSetupPrompt(null)}>×</button>
+            </div>}
             <div className="workspace-composer-box">
-              <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={!project || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onChange={event => {
+              <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onChange={event => {
                 const value = event.target.value;
                 setDrafts(items => ({ ...items, [draftId]: value }));
               }} />
               <div className="workspace-composer-tools">
-                {thread && <button className="workspace-icon" type="button" aria-label="Show repository files" title="Show repository files" onClick={openFiles}><PaperclipIcon size={17} /></button>}
-                <ModelPicker agents={agents} error={modelError} selectedId={agentId} locked={creatingThread || savingTask || Boolean(pending[threadId])} onSelect={id => {
+                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a repository file" title="Attach a repository file" disabled={!project || creatingThread} onClick={openFiles}><PaperclipIcon size={18} /></button>
+                <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onSelect={id => {
                   if (thread) {
                     if (id !== thread.agent_id) void updateTask(id, thread.task_status);
                   } else setDraftAgent(id);
@@ -524,7 +518,8 @@ export default function Workspace() {
         </div>}
         {project && !showRepo && !showShortcuts && <aside className="workspace-guide" aria-label="Workspace workflow">
           <div className="workspace-guide-agent"><span><AgentAvatar type={thread?.avatar ?? "clover"} size={56} /></span><div><small>YOUR WORKSPACE</small><h2>{thread ? "Keep this task moving" : "Start with a task"}</h2><p>{thread ? thread.title : project.name}</p></div></div>
-          <div className="workspace-guide-summary"><span>PROJECT</span><strong>{project.name}</strong><span>MODEL</span><strong>{agents?.find(item => item.id === agentId)?.label ?? "Choose a model"}</strong><span>STATUS</span><strong>{thread ? thread.task_status.replace("_", " ") : "Ready"}</strong></div>
+          <div className="workspace-guide-summary"><span>PROJECT</span><strong>{project.name}</strong><span>STATUS</span><strong>{thread ? thread.task_status.replace("_", " ") : "Ready"}</strong></div>
+          <SidebarUsage model={agents?.find(item => item.id === agentId)?.label ?? "Choose a model"} />
           <h3>From idea to review</h3>
           <div className="workspace-guide-steps">
             <button type="button" onClick={() => setAdding(true)}><b>01</b><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><span aria-hidden="true">↗</span></button>
@@ -554,10 +549,14 @@ export default function Workspace() {
             <WorkspaceSideChat key={threadId} threadId={threadId} agentId={agentId} modelAvailable={Boolean(modelAvailable)} />
           )}
         </ShortcutGuide>
+        <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} onAgentCreated={agent => {
+          setAgents(current => [...(current ?? []).filter(item => item.id !== agent.id), agent]);
+          if (thread) void updateTask(agent.id, thread.task_status);
+          else setDraftAgent(agent.id);
+        }} />
       </div>
       <WorkspaceTerminal key={threadId || projectId} open={showTerminal} projectId={projectId} threadId={threadId} onClose={() => {
         setShowTerminal(false);
-        terminalToggle.current?.focus();
       }} />
       </div>
     </main>

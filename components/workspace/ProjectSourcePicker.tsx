@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftIcon, FolderPlusIcon, FolderSimpleIcon, LinkSimpleIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, FolderPlusIcon, FolderSimpleIcon, LinkSimpleIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Project } from "./api";
 
 const sources = [
@@ -110,10 +110,10 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
 
   return (
       <Dialog.Root open={open} onOpenChange={changeOpen}>
-        <Dialog.Trigger className="workspace-icon" aria-label="Add project" title="Add project" disabled={disabled}><FolderPlusIcon size={17} /></Dialog.Trigger>
+        <Dialog.Trigger className="workspace-icon workspace-round-action" aria-label="Add project" title="Add project" disabled={disabled}><PlusIcon size={19} /></Dialog.Trigger>
         <Dialog.Portal container={portal}>
-          <Dialog.Backdrop className="workspace-source-backdrop" />
-          <Dialog.Popup className="workspace-source-popup">
+          <Dialog.Backdrop className="workspace-source-backdrop workspace-project-source-backdrop" />
+          <Dialog.Popup className="workspace-source-popup workspace-project-source-popup">
             <div className="workspace-source-top">
               {source ? (
                 <>
@@ -122,19 +122,17 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
                 </>
               ) : (
                 <>
-                  <Dialog.Title className="workspace-source-sr-only">Add project</Dialog.Title>
-                  <MagnifyingGlassIcon size={17} aria-hidden="true" />
-                  <input ref={searchInput} type="search" aria-label="Search sources" placeholder="Search sources…" value={search} onChange={event => {
+                  <Dialog.Title className="workspace-source-sr-only">Choose a project source</Dialog.Title>
+                  <label className="workspace-project-source-search"><MagnifyingGlassIcon size={17} aria-hidden="true" /><input ref={searchInput} type="search" aria-label="Search sources" placeholder="Search sources" value={search} onChange={event => {
                     setSearch(event.target.value);
                     setActive(0);
-                  }} onKeyDown={navigate} />
+                  }} onKeyDown={navigate} /></label>
                 </>
               )}
               <Dialog.Close className="workspace-icon" aria-label="Close source picker" disabled={busy}><XIcon size={16} /></Dialog.Close>
             </div>
             {!source ? (
               <>
-                <p className="workspace-source-list-label">Sources</p>
                 <ul className="workspace-source-list">
                   {matches.map((item, index) => (
                     <li key={item.id}>
@@ -147,7 +145,6 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
                   ))}
                   {!matches.length && <li className="workspace-muted">No matching sources.</li>}
                 </ul>
-                <div className="workspace-source-keys"><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Close</span></div>
               </>
             ) : (
               <form className="workspace-stack workspace-source-form" onSubmit={submit}>

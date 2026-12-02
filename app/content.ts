@@ -15,7 +15,7 @@ export const hero = {
   subStart: "Work on a repository with",
   subEnd: "in a task thread.",
   subDetail: "Edit files on a task branch, review the diff and save a checkpoint.",
-  primary: { label: "try the walkthrough", href: "#demo" },
+  primary: { label: "download", href: "#demo" },
   secondary: { label: "star on gitHub", href: "https://github.com/saksham-rathore/Readcode" },
   hint: "Explore the example below, or sign in to open your own workspace.",
 };
