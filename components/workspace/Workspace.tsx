@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, StopIcon, SunIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, MoonIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, SignOutIcon, StopIcon, SunIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { ReadcodeLogo } from "@/components/ui";
 import { AgentAvatar } from "@/components/ui/AgentAvatar";
@@ -148,9 +148,6 @@ export default function Workspace() {
     item.project_id === projectId && item.title.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const replying = (id: string) => pending[id] || remoteRuns.includes(id);
-  const workingThreads = visibleThreads.filter(item => replying(item.id) || item.task_status === "in_progress");
-  const openThreads = visibleThreads.filter(item => !replying(item.id) && item.task_status === "open");
-  const settledThreads = visibleThreads.filter(item => !replying(item.id) && item.task_status === "done");
 
   useEffect(() => {
     if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
@@ -373,11 +370,11 @@ export default function Workspace() {
               disabled={creatingThread}
               onClick={() => { setThreadId(item.id); setShowNav(false); }}
             >
-              <AgentAvatar type={item.avatar} size={34} state={replying(item.id) ? "working" : "default"} />
-              <span className="workspace-thread-copy"><span className="workspace-thread-meta">
-                <span className="workspace-thread-project"><FolderSimpleIcon size={14} /> {project?.name}</span>
-                {replying(item.id) && <span className="workspace-thread-running" role="status">Reply in progress</span>}
-              </span><strong>{item.title}</strong></span>
+              <AgentAvatar type={item.avatar} size={36} state={replying(item.id) ? "working" : "default"} />
+              <span className="workspace-thread-copy"><strong>{item.title}</strong><span className="workspace-thread-preview" data-waiting={!replying(item.id) && item.task_status === "open" && item.preview_role === "assistant"}>
+                {replying(item.id) ? "Working on your request…" : item.preview ? `${item.preview_role === "assistant" && item.task_status === "open" ? "Waiting for you · " : ""}${item.preview}` : "Start a conversation"}
+              </span></span>
+              {(replying(item.id) || item.task_status === "in_progress" || (item.task_status === "open" && item.preview_role === "assistant")) && <span className="workspace-thread-dot" data-state={replying(item.id) || item.task_status === "in_progress" ? "working" : "waiting"} aria-hidden="true" />}
             </button>
           </li>
         ))}
@@ -408,23 +405,9 @@ export default function Workspace() {
         </div>
         {loading && <p className="workspace-muted">Loading projects…</p>}
         <div className="workspace-thread-scroll">
-          {renderThreads(openThreads)}
+          {renderThreads(visibleThreads)}
           {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
         </div>
-        {workingThreads.length > 0 && (
-          <details className="workspace-thread-group" open>
-            <summary>Working <span>{workingThreads.length}<CaretDownIcon size={12} /></span></summary>
-            <div className="workspace-thread-group-list">{renderThreads(workingThreads)}</div>
-          </details>
-        )}
-        {project && (
-          <details key={project.id} className="workspace-thread-group" open={search.trim() ? true : undefined}>
-            <summary>Settled <span>{settledThreads.length}<CaretDownIcon size={12} /></span></summary>
-            <div className="workspace-thread-group-list">
-              {settledThreads.length > 0 ? renderThreads(settledThreads) : <p className="workspace-muted">No settled threads.</p>}
-            </div>
-          </details>
-        )}
         <footer className="workspace-nav-footer">
           <button className="workspace-icon" onClick={signOut} disabled={loggingOut} aria-label="Sign out" title="Sign out"><SignOutIcon size={17} /></button>
           <ModelUsage portal={shell} />

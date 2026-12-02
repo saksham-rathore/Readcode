@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import delete, desc, select, update
+from sqlalchemy import delete, desc, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .auth import ACCOUNT_OWNER_PREFIX, ActiveSession, Database
@@ -156,11 +156,12 @@ def require_agent(agent_id: str) -> None:
         raise HTTPException(422, "Choose a configured workspace agent.")
 
 
-def describe_thread(thread: Conversation, task: ConversationTask | None) -> ThreadRead:
+def describe_thread(thread: Conversation, task: ConversationTask | None, preview: str = "", preview_role: str | None = None) -> ThreadRead:
     return ThreadRead(
         id=thread.id, project_id=thread.project_id, title=thread.title, updated_at=thread.updated_at,
         agent_id=task.agent_id if task else "default", task_status=task.status if task else "open",
         avatar=task.avatar if task and task.avatar in THREAD_AVATARS else THREAD_AVATARS[UUID(thread.id).int % len(THREAD_AVATARS)],
+        preview=" ".join(preview.split()), preview_role=preview_role,
     )
 
 
@@ -235,11 +236,13 @@ async def create_project_from_source(payload: ProjectSource, owner: Owner, db: D
 
 @router.get("/projects/{project_id}/threads", response_model=list[ThreadRead])
 async def list_threads(project: ProjectAccess, owner: Owner, db: Database):
-    result = await db.execute(select(Conversation, ConversationTask).outerjoin(ConversationTask).where(
+    latest_content = select(func.substr(Message.content, 1, 180)).where(Message.conversation_id == Conversation.id).order_by(desc(Message.created_at), desc(Message.id)).limit(1).correlate(Conversation).scalar_subquery()
+    latest_role = select(Message.role).where(Message.conversation_id == Conversation.id).order_by(desc(Message.created_at), desc(Message.id)).limit(1).correlate(Conversation).scalar_subquery()
+    result = await db.execute(select(Conversation, ConversationTask, latest_content, latest_role).outerjoin(ConversationTask).where(
         Conversation.project_id == project.id, Conversation.owner_id == owner,
         ~select(SideConversation.thread_id).where(SideConversation.conversation_id == Conversation.id).exists(),
     ).order_by(desc(Conversation.updated_at), Conversation.id).limit(100))
-    return [describe_thread(thread, task) for thread, task in result]
+    return [describe_thread(thread, task, preview or "", role) for thread, task, preview, role in result]
 
 
 @router.post("/projects/{project_id}/threads", response_model=ThreadRead, status_code=201)

@@ -53,6 +53,8 @@ class ThreadRead(BaseModel):
     title: str
     agent_id: str
     avatar: Literal["clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star"]
+    preview: str = ""
+    preview_role: str | None = None
     task_status: Literal["open", "in_progress", "done"]
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)
