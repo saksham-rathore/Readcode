@@ -20,7 +20,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   const selected = agents?.find(agent => agent.id === selectedId);
   const missing = agents && !selected;
   const query = search.trim().toLowerCase();
-  const models = agents?.filter(agent => `${agent.model} ${agent.label}`.toLowerCase().includes(query));
+  const models = agents?.filter(agent => `${agent.model} ${agent.label} ${agent.id.startsWith("custom-") ? "my agent" : ""}`.toLowerCase().includes(query));
 
   function changeOpen(value: boolean) {
     setOpen(value);
@@ -64,8 +64,8 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
                           changeOpen(false);
                         }}>
                         <span className="workspace-model-name">
-                          <strong>{agent.model}</strong>
-                          {agent.label !== agent.model && <small>{agent.label}</small>}
+                          <span className="workspace-model-title"><strong>{agent.model}</strong>{agent.id.startsWith("custom-") && <em>My agent</em>}</span>
+                          {agent.label !== agent.model && !(agent.id.startsWith("custom-") && agent.label === "My agent") && <small>{agent.label}</small>}
                         </span>
                         <span className="workspace-model-status" data-available={agent.available}>
                           {agent.available ? "Available" : "Setup required"}

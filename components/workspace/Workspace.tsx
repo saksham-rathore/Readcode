@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
-import Link from "next/link";
-import { ReadcodeLogo } from "@/components/ui";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
@@ -396,7 +394,6 @@ export default function Workspace() {
   return (
     <main className="workspace-shell" data-theme={browserTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
-        <Link className="workspace-brand" href="/"><ReadcodeLogo width={30} height={30} /><span>Readcode</span></Link>
         <label className="workspace-nav-project-select">
           <FolderSimpleIcon size={15} aria-hidden="true" />
           <select aria-label="Project" value={projectId} disabled={creatingThread || !projects.length} onChange={event => {
@@ -429,6 +426,7 @@ export default function Workspace() {
       <div className="workspace-frame">
       <header className="workspace-bar">
         <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
+        <span className="workspace-bar-title">Readcode</span>
         {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
           portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
         <div className="workspace-bar-panels">
