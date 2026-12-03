@@ -550,11 +550,8 @@ export default function Workspace() {
             if (!opened) setNotice("Universal Notch is still starting. Try again in a moment.");
           }).catch(() => setNotice("Could not open Universal Notch."));
         }} overview={project && <div className="workspace-guide" aria-label="Workspace workflow">
-          <div className="workspace-guide-agent"><span><AgentAvatar type={thread?.avatar ?? "clover"} size={56} /></span><div><small>YOUR WORKSPACE</small><h2>{thread ? "Keep this task moving" : "Start with a task"}</h2><p>{thread ? thread.title : project.name}</p></div></div>
-          <div className="workspace-guide-summary"><span>PROJECT</span><strong>{project.name}</strong><span>STATUS</span><strong>{thread ? thread.task_status.replace("_", " ") : "Ready"}</strong></div>
-          <SidebarUsage model={agents?.find(item => item.id === agentId)?.label ?? "Choose a model"} />
-          <h3>From idea to review</h3>
-          <div className="workspace-guide-steps">
+          <SidebarUsage agent={agents?.find(item => item.id === agentId)} onChangeModel={() => { setShowShortcuts(false); setModelPickerRequest(value => value + 1); }} />
+          <div className="workspace-guide-steps" role="group" aria-label="Workspace steps">
             <button type="button" onClick={() => setAdding(true)}><span className="workspace-guide-step-icon"><FolderSimpleIcon size={17} aria-hidden="true" /></span><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
             <button type="button" onClick={() => { setThreadId(""); setShowNav(false); }}><span className="workspace-guide-step-icon"><NotePencilIcon size={17} aria-hidden="true" /></span><span><strong>Thread</strong><small>Ask your model on a task branch</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
             <button type="button" disabled={!thread} onClick={() => selectSurface("F")}><span className="workspace-guide-step-icon"><FilesIcon size={17} aria-hidden="true" /></span><span><strong>Files</strong><small>Open the worktree and edit code</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>

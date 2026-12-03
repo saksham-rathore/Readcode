@@ -149,6 +149,12 @@ async def complete(
             raise ValueError("No text response from the provider")
         return read_completion(answer, data.get("usage"), model.protocol)
     except httpx.HTTPStatusError as error:
+        if error.response.status_code == 401:
+            raise HTTPException(502, "The model provider rejected this API key. Save a valid provider API key in agent setup and select the new agent.") from None
+        if error.response.status_code == 403:
+            raise HTTPException(502, "This API key does not have access to the selected model.") from None
+        if error.response.status_code == 404:
+            raise HTTPException(502, "The model provider could not find this model ID. Check the model selected in agent setup.") from None
         if error.response.status_code == 429:
             raise HTTPException(429, "The model provider reached its rate or quota limit.") from None
         raise HTTPException(502, "The model provider rejected the request. Check model and API key configuration.") from None

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftIcon, ChatsIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretDownIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import Image from "next/image";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import type { Agent } from "./api";
 
@@ -79,14 +80,37 @@ const shortcuts = [
 
 export type ShortcutKey = (typeof shortcuts)[number]["key"];
 
+const agentProviders = {
+  anthropic: { name: "Anthropic (Claude)", endpoint: "https://api.anthropic.com/v1", protocol: "anthropic", example: "claude-sonnet-5-5" },
+  openai: { name: "OpenAI", endpoint: "https://api.openai.com/v1", protocol: "openai", example: "gpt-4o-mini" },
+  gemini: { name: "Google Gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", protocol: "openai", example: "gemini-3.8-flash" },
+  groq: { name: "Groq", endpoint: "https://api.groq.com/openai/v1", protocol: "openai", example: "openai/gpt-oss-120b" },
+  xai: { name: "xAI (Grok)", endpoint: "https://api.x.ai/v1", protocol: "openai", example: "grok-4.7" },
+} as const;
+type AgentProvider = keyof typeof agentProviders;
+
+function AgentProviderIcon({ provider }: { provider: AgentProvider }) {
+  const files: Partial<Record<AgentProvider, string>> = { anthropic: "claude-color.png", openai: "openai.png", gemini: "gemini-color.png", xai: "grok.png" };
+  const file = files[provider];
+  return <span className="workspace-agent-provider-mark" aria-hidden="true">{file ? <Image src={`/landing/providers/${file}`} alt="" width={17} height={17} /> : <CpuIcon size={17} weight="fill" />}</span>;
+}
+
 export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void }) {
   const [label, setLabel] = useState("");
-  const [model, setModel] = useState("");
-  const [baseUrl, setBaseUrl] = useState("");
+  const [model, setModel] = useState<string>(agentProviders.anthropic.example);
+  const [provider, setProvider] = useState<AgentProvider>("anthropic");
   const [apiKey, setApiKey] = useState("");
-  const [protocol, setProtocol] = useState<"openai" | "anthropic">("openai");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const providerMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (providerMenu.current && !providerMenu.current.contains(event.target as Node)) providerMenu.current.removeAttribute("open");
+    }
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, []);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,7 +119,7 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
     try {
       const response = await fetch("/api/workspace/agents", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: label.trim(), model: model.trim(), base_url: baseUrl.trim(), api_key: apiKey, protocol }),
+        body: JSON.stringify({ label: label.trim(), model: model.trim(), base_url: agentProviders[provider].endpoint, api_key: apiKey, protocol: agentProviders[provider].protocol }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Could not save your agent.");
@@ -108,12 +132,19 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
 
   return <form className="workspace-profile workspace-agent-setup" onSubmit={save}>
     <strong>Set up your own agent</strong>
-    <small>Connect a model with your API key. Your key is stored encrypted and is never shown again.</small>
+    <small>Choose your provider and model, then add your API key. We handle the connection settings.</small>
     <label>Agent name<input required maxLength={80} value={label} placeholder="My agent" onChange={event => setLabel(event.target.value)} /></label>
-    <label>Model ID<input required maxLength={120} value={model} placeholder="Your model ID" onChange={event => setModel(event.target.value)} /></label>
-    <label>API endpoint<input required type="url" maxLength={2048} value={baseUrl} placeholder="https://api.example.com/v1" onChange={event => setBaseUrl(event.target.value)} /></label>
-    <label>Protocol<select value={protocol} onChange={event => setProtocol(event.target.value as "openai" | "anthropic")}><option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic Messages</option></select></label>
+    <div className="workspace-agent-provider">
+      <span className="workspace-profile-label" id="workspace-agent-provider-label">Provider</span>
+      <details className="workspace-agent-provider-details" ref={providerMenu} onKeyDown={event => { if (event.key === "Escape") { providerMenu.current?.removeAttribute("open"); event.stopPropagation(); } }}>
+        <summary className="workspace-agent-provider-trigger" aria-labelledby="workspace-agent-provider-label"><AgentProviderIcon provider={provider} /><span>{agentProviders[provider].name}</span><CaretDownIcon size={15} aria-hidden="true" /></summary>
+        <div className="workspace-agent-provider-popup">{Object.entries(agentProviders).map(([id, item]) => <button type="button" className="workspace-agent-provider-item" aria-pressed={provider === id} key={id} onClick={() => { const selected = id as AgentProvider; setProvider(selected); setModel(agentProviders[selected].example); providerMenu.current?.removeAttribute("open"); }}><AgentProviderIcon provider={id as AgentProvider} /><span>{item.name}</span>{provider === id && <CheckIcon className="workspace-agent-provider-check" size={16} weight="bold" aria-hidden="true" />}</button>)}</div>
+      </details>
+    </div>
+    <label>Model ID<input required maxLength={120} value={model} placeholder={`For example, ${agentProviders[provider].example}`} onChange={event => setModel(event.target.value)} /></label>
+    {provider === "anthropic" && <div className="workspace-agent-model-choices" role="group" aria-label="Claude models"><button type="button" aria-pressed={model === "claude-sonnet-5-5"} onClick={() => setModel("claude-sonnet-5-5")}>Sonnet 5.5</button><button type="button" aria-pressed={model === "claude-haiku-5-5"} onClick={() => setModel("claude-haiku-5-5")}>Haiku 5.5</button></div>}
     <label>API key<input required type="password" maxLength={2048} autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} /></label>
+    <small>Use a key from the selected provider's API console. Your key is encrypted when saved and is never shown again.</small>
     <button className="workspace-profile-save" disabled={saving}>{saving ? "Saving…" : "Save agent"}</button>
     {message && <small role="status">{message}</small>}
   </form>;

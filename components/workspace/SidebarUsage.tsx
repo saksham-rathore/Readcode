@@ -1,15 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { workspaceRequest } from "./api";
+import Image from "next/image";
+import { CaretDownIcon, CubeIcon, GithubLogoIcon, RobotIcon } from "@phosphor-icons/react";
+import { workspaceRequest, type Agent } from "./api";
 
 type Budget = { period: string; limit: number; used: number; partial: boolean; resets_at: string };
-type CostBudget = { period: string; limit_usd: number; used_usd: number; partial: boolean; resets_at: string };
-type Usage = { models: { input_tokens: number | null; output_tokens: number | null; estimated_cost_usd: number | null }[]; budgets: Budget[]; cost_budgets?: CostBudget[] };
-const number = new Intl.NumberFormat();
-const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+type Usage = { budgets: Budget[] };
 
-export default function SidebarUsage({ model }: { model: string }) {
+function ModelIcon({ agent }: { agent?: Agent }) {
+  if (!agent) return <RobotIcon size={19} aria-hidden="true" />;
+  if (agent.id === "cursor") return <CubeIcon size={19} weight="fill" aria-hidden="true" />;
+  if (agent.id === "copilot") return <GithubLogoIcon size={19} weight="fill" aria-hidden="true" />;
+  if (agent.id.startsWith("custom-")) return <RobotIcon size={19} aria-hidden="true" />;
+  const name = agent.label.toLowerCase();
+  const file = name.includes("anthropic") ? "claude-color.png" : name.includes("gemini") ? "gemini-color.png" : name.includes("grok") ? "grok.png" : "openai.png";
+  return <Image src={`/landing/providers/${file}`} alt="" width={21} height={21} />;
+}
+
+function resetLabel(value: string) {
+  const days = Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
+  return days === 0 ? "Resets today" : `Resets in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; onChangeModel: () => void }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState("");
 
@@ -17,8 +31,8 @@ export default function SidebarUsage({ model }: { model: string }) {
     const controller = new AbortController();
     async function refresh() {
       try {
-        const usage = await workspaceRequest<Usage>("usage", undefined, controller.signal);
-        if (!controller.signal.aborted) { setUsage(usage); setError(""); }
+        const result = await workspaceRequest<Usage>("usage", undefined, controller.signal);
+        if (!controller.signal.aborted) { setUsage(result); setError(""); }
       } catch (cause) {
         if (!controller.signal.aborted) setError((cause as Error).message);
       }
@@ -29,32 +43,17 @@ export default function SidebarUsage({ model }: { model: string }) {
   }, []);
 
   return <section className="workspace-guide-usage" aria-label="Model usage limits">
-    <div className="workspace-guide-usage-model"><span>Model</span><strong title={model}>{model}</strong></div>
-    <strong>Usage and limits</strong>
+    <div className="workspace-guide-usage-heading"><strong>Model</strong><button type="button" onClick={onChangeModel} aria-label={`Change model, current model ${agent?.model ?? "none"}`}><span className="workspace-guide-usage-icon"><ModelIcon agent={agent} /></span><span title={agent?.model ?? "Choose a model"}>{agent?.model ?? "Choose a model"}</span><CaretDownIcon size={12} aria-hidden="true" /></button></div>
+    <div className="workspace-guide-usage-title"><strong>Usage</strong></div>
     {error && <p role="status">Usage unavailable: {error}</p>}
     {!error && usage === null && <p role="status">Loading usage…</p>}
-    {!error && usage && <div className="workspace-guide-usage-totals">
-      <span>Tokens recorded</span><strong>{number.format(usage.models.reduce((sum, row) => sum + (row.input_tokens ?? 0) + (row.output_tokens ?? 0), 0))}</strong>
-      <span>Estimated cost</span><strong>{usage.models.length && usage.models.every(row => row.estimated_cost_usd === null) ? "Unavailable" : dollars.format(usage.models.reduce((sum, row) => sum + (row.estimated_cost_usd ?? 0), 0))}</strong>
-    </div>}
-    {!error && usage?.budgets.length === 0 && <p>No token limit configured.</p>}
+    {!error && usage?.budgets.length === 0 && <div className="workspace-guide-usage-budget"><div><span>No workspace limit set</span></div><div className="workspace-guide-usage-track" aria-hidden="true" /></div>}
     {!error && usage?.budgets.map(budget => {
       const percent = budget.limit > 0 ? Math.min(100, Math.round(budget.used / budget.limit * 100)) : 0;
       return <div className="workspace-guide-usage-budget" key={budget.period}>
-        <div><span>{budget.period} limit</span><span>{percent}% used</span></div>
-        <small>Resets {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(budget.resets_at))}{budget.partial ? " · Some usage may be missing" : ""}</small>
-        <progress aria-label={`${budget.period} token budget used`} max={budget.limit || 1} value={Math.min(budget.used, budget.limit)} />
-      </div>;
-    })}
-    {!error && usage && !usage.cost_budgets && <p>Cost limits unavailable from this server.</p>}
-    {!error && usage?.cost_budgets?.length === 0 && <p>No cost limit configured.</p>}
-    {!error && usage?.cost_budgets?.map(budget => {
-      const percent = budget.limit_usd > 0 ? Math.min(100, Math.round(budget.used_usd / budget.limit_usd * 100)) : 0;
-      return <div className="workspace-guide-usage-budget" key={`cost-${budget.period}`}>
-        <div><span>{budget.period} cost limit</span><span>{dollars.format(budget.used_usd)} / {dollars.format(budget.limit_usd)}</span></div>
-        <small>Resets {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(budget.resets_at))}{budget.partial ? " · Some costs may be missing" : ""}</small>
-        <progress aria-label={`${budget.period} cost budget used`} max={budget.limit_usd} value={Math.min(budget.used_usd, budget.limit_usd)} />
-        <small>{percent}% used</small>
+        <div><span>{budget.period} limit · {resetLabel(budget.resets_at)}</span><strong>{percent}% used</strong></div>
+        <progress aria-label={`${budget.period} usage limit`} max={budget.limit || 1} value={Math.min(budget.used, budget.limit)} />
+        {budget.partial && <small>Some usage may be missing</small>}
       </div>;
     })}
   </section>;

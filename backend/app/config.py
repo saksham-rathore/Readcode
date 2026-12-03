@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     openai_models: str = ""
     anthropic_api_key: SecretStr = SecretStr("")
-    anthropic_models: str = "claude-sonnet-5-5"
+    anthropic_models: str = "claude-sonnet-5-5,claude-haiku-5-5"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_models: str = "gemini-3.8-flash"
     groq_api_key: SecretStr = SecretStr("")
