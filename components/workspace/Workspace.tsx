@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckCircleIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
-import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
+import { streamWorkspaceChat, workspaceRequest, type Agent, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
 import ProjectSourcePicker from "./ProjectSourcePicker";
@@ -50,9 +52,14 @@ function subscribeToSystemTheme(listener: () => void) {
 }
 
 function MessageContent({ content }: { content: string }) {
-  return <div>{content.split(/```[^\n]*\n([\s\S]*?)```/g).map((part, index) => (
-    index % 2 ? <pre className="workspace-code" key={index}><code>{part.trimEnd()}</code></pre> : <span key={index}>{part}</span>
-  ))}</div>;
+  return <div className="workspace-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown></div>;
+}
+
+function messageTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const day = date.toDateString() === new Date().toDateString() ? "Today" : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+  return `${day} ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
 }
 
 export default function Workspace() {
@@ -66,6 +73,11 @@ export default function Workspace() {
   const [histories, setHistories] = useState<Record<string, History>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [sendingPrompt, setSendingPrompt] = useState<Record<string, string>>({});
+  const [sendingAt, setSendingAt] = useState<Record<string, string>>({});
+  const [streamingReplies, setStreamingReplies] = useState<Record<string, string>>({});
+  const [workingNow, setWorkingNow] = useState(0);
+  const [copiedMessageId, setCopiedMessageId] = useState("");
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
@@ -91,6 +103,12 @@ export default function Workspace() {
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
   const desktop = useReadcodeDesktop();
   const messages = useRef<HTMLDivElement>(null);
+  const followMessages = useRef(true);
+  const autoScrolling = useRef(false);
+  const autoScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewedThread = useRef("");
+  const attachmentInput = useRef<HTMLInputElement>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const threadSearch = useRef<HTMLInputElement>(null);
   const shell = useRef<HTMLElement>(null);
   const createdThreadId = useRef("");
@@ -100,12 +118,33 @@ export default function Workspace() {
   const thread = threads.find(item => item.id === threadId);
   const showRepo = !showShortcuts && (repoPreference ?? false);
   const history = histories[threadId];
+  const threadPending = pending[threadId];
+  const streamingReply = streamingReplies[threadId] ?? "";
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
   useEffect(() => { if (searchOpen) threadSearch.current?.focus(); }, [searchOpen]);
+  useEffect(() => {
+    if (!threadPending) return;
+    const tick = () => setWorkingNow(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [threadPending]);
   const userAvatar: AgentShape = account?.avatar === "cat" ? "orange" : (["clover", "ghost", "flower", "mech", "square", "hexagon", "star"] as const).includes(account?.avatar as "clover") ? account!.avatar as AgentShape : "clover";
   useEffect(() => () => { speech.current?.abort(); speech.current = null; }, [draftId]);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
+
+  async function copyMessage(message: Message) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessageId(message.id);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopiedMessageId(""), 2000);
+    } catch {
+      setNotice("Could not copy this response. Check clipboard access and try again.");
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -179,8 +218,31 @@ export default function Workspace() {
   const replying = (id: string) => pending[id] || remoteRuns.includes(id);
 
   useEffect(() => {
-    if (messages.current) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [history, threadId]);
+    const container = messages.current;
+    if (!container) return;
+    const changedThread = viewedThread.current !== threadId;
+    viewedThread.current = threadId;
+    if (changedThread) followMessages.current = true;
+    if (!changedThread && !followMessages.current) return;
+    autoScrolling.current = true;
+    if (autoScrollTimer.current) clearTimeout(autoScrollTimer.current);
+    const frame = window.requestAnimationFrame(() => container.scrollTo({ top: container.scrollHeight, behavior: streamingReply || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }));
+    autoScrollTimer.current = setTimeout(() => { autoScrolling.current = false; }, 700);
+    return () => { window.cancelAnimationFrame(frame); if (autoScrollTimer.current) clearTimeout(autoScrollTimer.current); };
+  }, [history, threadId, threadPending, streamingReply]);
+
+  async function attachLocalFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 8_000) { setMicError("Choose a text file smaller than 8 KB."); return; }
+    try {
+      const content = await file.text();
+      if (content.includes("\0")) throw new Error("Choose a text file, not a binary file.");
+      const attachment = `\n\nFile: ${file.name}\n\`\`\`\n${content}\n\`\`\``;
+      if ((drafts[draftId] ?? "").length + attachment.length > 12_000) throw new Error("The message and file exceed the 12,000 character limit.");
+      setDrafts(items => ({ ...items, [draftId]: `${items[draftId] ?? ""}${attachment}` }));
+      setMicError("");
+    } catch (error) { setMicError((error as Error).message); }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -306,11 +368,6 @@ export default function Workspace() {
     setRepoPreference(open);
   }
 
-  function openFiles() {
-    setRepoTab("files");
-    setRepositoryOpen(true);
-  }
-
   function selectSurface(key: ShortcutKey) {
     switch (key) {
       case "T":
@@ -356,15 +413,29 @@ export default function Workspace() {
         setCreatingThread(false);
       }
       setPending(items => ({ ...items, [id]: true }));
-      await workspaceRequest("chat", { conversation_id: id, prompt: text });
+      setSendingPrompt(items => ({ ...items, [id]: text }));
+      setSendingAt(items => ({ ...items, [id]: new Date().toISOString() }));
+      const activeId = id;
+      setStreamingReplies(items => ({ ...items, [activeId]: "" }));
+      await streamWorkspaceChat({ conversation_id: activeId, prompt: text }, chunk => {
+        setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
+      });
+      setRemoteRuns(items => items.filter(item => item !== activeId));
+      window.dispatchEvent(new Event("readcode:usage-updated"));
       setRepoRefresh(value => value + 1);
       setDrafts(items => ({ ...items, [id]: "" }));
       const result = await workspaceRequest<History>(`threads/${id}`);
+      setSendingPrompt(items => ({ ...items, [id]: "" }));
+      setStreamingReplies(items => ({ ...items, [id]: "" }));
       setHistories(items => ({ ...items, [id]: result }));
     } catch (error) {
       setChatErrors(items => ({ ...items, [id || draftId]: (error as Error).message }));
     } finally {
       if (id) setPending(items => ({ ...items, [id]: false }));
+      if (id) setSendingPrompt(items => ({ ...items, [id]: "" }));
+      if (id) setSendingAt(items => ({ ...items, [id]: "" }));
+      if (id) setStreamingReplies(items => ({ ...items, [id]: "" }));
+      if (id) setRemoteRuns(items => items.filter(item => item !== id));
       setCreatingThread(false);
     }
   }
@@ -477,18 +548,26 @@ export default function Workspace() {
               {!project && !loading && <button className="workspace-quiet workspace-add-first" onClick={() => setAdding(true)}>Add a project</button>}
             </div>
           )}
-          <div className="workspace-messages" aria-live="polite" ref={messages}>
+          <div className="workspace-messages" aria-live="polite" ref={messages}
+            onWheel={event => { if (event.deltaY < 0) { autoScrolling.current = false; followMessages.current = false; } }}
+            onTouchStart={() => { autoScrolling.current = false; followMessages.current = false; }}
+            onScroll={event => { if (autoScrolling.current) return; const element = event.currentTarget; followMessages.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100; }}>
             {thread && !history && !chatErrors[draftId] && <p className="workspace-muted">Loading the thread…</p>}
             {history?.messages.map(message => (
-              <article key={message.id} className="workspace-message" data-role={message.role}>
-                <h2>{message.role === "user" ? "You" : <><AgentAvatar type={thread?.avatar ?? "clover"} size={25} /> Readcode</>}</h2>
-                <MessageContent content={message.content} />
-              </article>
+              <Fragment key={message.id}>
+                <article className="workspace-message" data-role={message.role} aria-label={message.role === "user" ? "Your message" : "Readcode response"}>
+                  {message.role === "assistant" ? <MessageContent content={message.content} /> : <div className="workspace-message-text">{message.content}</div>}
+                  {message.role === "assistant" && <button type="button" className="workspace-message-copy" aria-label={copiedMessageId === message.id ? "Copied" : "Copy response"} title={copiedMessageId === message.id ? "Copied" : "Copy response"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={15} /> : <CopyIcon size={15} />}</button>}
+                </article>
+                {message.role === "user" && <div className="workspace-user-meta"><time dateTime={message.created_at}>{messageTime(message.created_at)}</time><button type="button" aria-label="Copy your message" title="Copy your message" onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={13} /> : <CopyIcon size={13} />}</button></div>}
+              </Fragment>
             ))}
-            {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-thinking" role="status" aria-label="Assistant is working">
-              <AgentAvatar type={thread?.avatar ?? "clover"} size={42} state="working" />
-              <span>Working on your request</span>
+            {pending[threadId] && sendingPrompt[threadId] && <><article className="workspace-message workspace-message-pending" data-role="user" aria-label="Your message"><div className="workspace-message-text">{sendingPrompt[threadId]}</div></article><div className="workspace-user-meta"><time dateTime={sendingAt[threadId]}>{messageTime(sendingAt[threadId])}</time></div></>}
+            {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-progress" role="status" aria-label="Assistant is working">
+              <div className="workspace-progress-head">Working{pending[threadId] && sendingAt[threadId] ? ` for ${Math.max(0, Math.floor((workingNow - new Date(sendingAt[threadId]).getTime()) / 1000))}s` : ""}</div>
+              <div className="workspace-progress-step"><BrainIcon size={17} aria-hidden="true" /><span>{streamingReply ? "Writing response" : "Thinking"}</span><span className="workspace-thinking-dots" aria-hidden="true"><i /><i /><i /></span></div>
             </div>}
+            {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><MessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
           <form className="workspace-composer" onSubmit={send}>
             {chatErrors[draftId] && <p className="workspace-alert" role="alert">{chatErrors[draftId]}</p>}
@@ -504,12 +583,15 @@ export default function Workspace() {
               <button type="button" className="workspace-setup-close" aria-label="Dismiss setup notice" onClick={() => setSetupPrompt(null)}>×</button>
             </div>}
             <div className="workspace-composer-box">
-              <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onChange={event => {
+              <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+              }} onChange={event => {
                 const value = event.target.value;
                 setDrafts(items => ({ ...items, [draftId]: value }));
               }} />
               <div className="workspace-composer-tools">
-                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a repository file" title="Attach a repository file" disabled={!project || creatingThread} onClick={openFiles}><PaperclipIcon size={18} /></button>
+                <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a text file to attach" accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
+                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a text file" title="Attach a text file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} /></button>
                 <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
                   void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message));
                 }} onSelect={(id, scope) => {

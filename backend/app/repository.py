@@ -1,3 +1,4 @@
+import base64
 import os
 import re
 import stat
@@ -44,7 +45,8 @@ def run_git(directory: Path, *arguments: str, timeout: int = 20, allowed_codes: 
     env = {key: value for key, value in os.environ.items() if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_LITERAL_PATHSPECS": "1"})
     if authorization is not None:
-        env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader", "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {authorization}"})
+        credential = base64.b64encode(f"x-access-token:{authorization}".encode()).decode()
+        env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader", "GIT_CONFIG_VALUE_0": f"Authorization: Basic {credential}"})
     command = [
         "git", "-C", str(directory), "-c", f"core.hooksPath={os.devnull}",
         "-c", "core.symlinks=false", "-c", "core.fsmonitor=false", "-c", "credential.helper=",
@@ -227,7 +229,12 @@ class Repository:
                 raise HTTPException(409, "Commit your changes in Checkpoints before publishing.")
             if run_git(tree, "rev-parse", "HEAD").strip() == run_git(self.base, "rev-parse", "HEAD").strip():
                 raise HTTPException(409, "Commit a checkpoint before publishing this branch.")
-            run_git(tree, "push", "origin", f"HEAD:refs/heads/{self.branch}", timeout=90, authorization=token)
+            try:
+                run_git(tree, "push", "origin", f"HEAD:refs/heads/{self.branch}", timeout=90, authorization=token)
+            except HTTPException as error:
+                if error.status_code == 409:
+                    raise HTTPException(409, "GitHub rejected the push. Check the token's repository write access and try again.") from None
+                raise
             return {"branch": self.branch, "url": url.removesuffix(".git") + "/tree/" + self.branch}
 
     def restore(self, commit: str) -> dict:

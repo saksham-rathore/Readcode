@@ -57,6 +57,14 @@ button, input, select, textarea { font-family: inherit; }
 button, input, select, textarea, a { touch-action: manipulation; }
 ::selection { background: #d7effc; color: #172835; }
 
+:root { --app-input-ink: #111111; }
+.dark, .notch { --app-input-ink: #f4f4f5; }
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="range"]):not([type="hidden"]), textarea:not(.workspace-editor), select) {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 500 !important;
+  color: var(--app-input-ink) !important;
+}
+
 .pixel-bot {
   position: relative;
   display: inline-block;

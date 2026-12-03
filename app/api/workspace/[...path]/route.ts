@@ -8,7 +8,7 @@ const readRoutes = new RegExp(
   `^(agents|model-preference|usage|activity|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(agents|model-preference|connections/cursor|project-sources|projects|chat|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${reviewRoute})$`,
+  `^(agents|model-preference|connections/cursor|project-sources|projects|chat(?:/stream)?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${reviewRoute})$`,
 );
 
 function error(message: string, status: number) {
@@ -25,7 +25,7 @@ async function proxy(request: NextRequest, context: RouteContext<"/api/workspace
   if (writing && request.headers.get("origin") !== appOrigin(request)) return error("Open Readcode directly to continue.", 403);
 
   const base = process.env.READCODE_API_URL ?? "http://127.0.0.1:8000";
-  const apiPath = action === "projects" || action === "chat" ? action : `workspace/${action}`;
+  const apiPath = action === "projects" || action.startsWith("chat") ? action : `workspace/${action}`;
   const upstream = new URL(`/v1/${apiPath}`, base);
   if (!writing && action.endsWith("/file")) upstream.searchParams.set("path", request.nextUrl.searchParams.get("path") ?? "");
 
@@ -53,8 +53,14 @@ async function proxy(request: NextRequest, context: RouteContext<"/api/workspace
     const result = await fetch(upstream, {
       method: request.method,
       headers: { ...session, ...(writing && { "Content-Type": "application/json" }) },
-      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(action === "chat" ? 180_000 : 105_000),
+      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(action.startsWith("chat") ? 180_000 : 105_000),
     });
+    if (action === "chat/stream" && result.ok && result.body) {
+      return new Response(result.body, {
+        status: result.status,
+        headers: { ...noStore, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" },
+      });
+    }
     const data = await result.json();
     if (!result.ok) return error(typeof data.detail === "string" ? data.detail : "Check your workspace input and try again.", result.status);
     return NextResponse.json(data, { status: result.status, headers: noStore });

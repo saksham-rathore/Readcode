@@ -48,6 +48,8 @@ docker compose up --build
 2. Start FastAPI and Next.js, then sign in and open `/workspace`. Add a project and create a thread. Set `OPENAI_API_KEY` in the backend environment to test assistant replies.
 3. To test Git, give the project a public `https://github.com/OWNER/REPOSITORY` URL. Clone it, open a thread worktree, and use the Files, Changes, and Checkpoints panels. A chat request also prepares the clone and thread worktree when needed, then sends a limited file list and relevant source excerpts to the model. Each worktree starts on its own `readcode/<thread-id>` branch. Restoring a checkpoint requires a clean worktree and leaves the restored content staged for review.
 
+To publish a thread branch to GitHub, commit a checkpoint first, then use **Push checkpoint** in Checkpoints with a GitHub token that has write access to that repository. The token is used for that request and is not saved. Readcode does not force-push or merge the branch.
+
 `WORKSPACE_DIR` selects the server directory for clones and worktrees. Compose keeps it on a named volume. Use a versioned database migration with `alembic upgrade head` for databases managed by Alembic. A local development API also creates any new tables on startup.
 
 Threads retain their messages, task status, and model selection. Configure OpenAI, Anthropic, Google Gemini, Groq, or xAI Grok using the keys and model lists in `backend/.env.example`. For Docker Compose, set the same variables in the shell or the root Compose environment file. Configured models are available to signed-in users. To add a custom endpoint, set `WORKSPACE_AGENTS` to a JSON object mapping a short ID to `label`, `model`, `base_url`, and `api_key`. Set `protocol` to `anthropic` for a Claude Messages endpoint. Different threads can request replies at the same time.
@@ -59,7 +61,7 @@ Open **Workspace actions** in the workspace header to open the repository websit
 
 ### Workspace shortcuts and credentials
 
-Open the shortcuts panel and choose a row or press its letter while the list is focused. **Browser** and **Device** preview a URL in your browser. The site must allow framing. **Terminal**, **Files**, and **Diff** use the selected thread's worktree. **Pull Requests** shows recent public GitHub and GitLab requests and opens them on the Git host. Link a request to the selected thread to find it again under **Linked Pull Requests**. **Side Chat** saves a separate conversation for the selected thread and uses its model selection.
+Open the shortcuts panel and choose a row or press its letter while the list is focused. **Browser** and **Device** preview a running localhost app or deployed HTTPS URL; they do not start the project's server. Sites that forbid framing must be opened in a new tab. **Terminal**, **Files**, and **Diff** use the selected thread's worktree. **Pull Requests** shows recent public GitHub and GitLab requests and opens them on the Git host. Link a request to the selected thread to find it again under **Linked Pull Requests**. **Side Chat** saves a separate conversation for the selected thread and uses its model selection.
 
 - Set `OPENAI_API_KEY` in `backend/.env` for the default model and Side Chat. You can also set the key and model ID for Anthropic, Gemini, Groq, or xAI using [the environment example](backend/.env.example), then pick that model in the workspace.
 - Browser previews, Git worktree tools, and public pull requests need no API key. Model pricing and token budgets use the optional settings above.
