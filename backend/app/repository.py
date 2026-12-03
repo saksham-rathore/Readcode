@@ -40,9 +40,11 @@ def public_clone_url(value: str | None) -> str:
     return f"https://{host}/{namespace}/{name}.git"
 
 
-def run_git(directory: Path, *arguments: str, timeout: int = 20, allowed_codes: tuple[int, ...] = (0,)) -> str:
+def run_git(directory: Path, *arguments: str, timeout: int = 20, allowed_codes: tuple[int, ...] = (0,), authorization: str | None = None) -> str:
     env = {key: value for key, value in os.environ.items() if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}}
     env.update({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "GIT_LITERAL_PATHSPECS": "1"})
+    if authorization is not None:
+        env.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader", "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {authorization}"})
     command = [
         "git", "-C", str(directory), "-c", f"core.hooksPath={os.devnull}",
         "-c", "core.symlinks=false", "-c", "core.fsmonitor=false", "-c", "credential.helper=",
@@ -214,6 +216,19 @@ class Repository:
             run_git(tree, "add", "--all", "--", ".")
             run_git(tree, "-c", "user.name=Readcode", "-c", "user.email=workspace@readcode.invalid", "commit", "-m", title)
             return self.checkpoints()
+
+    def push(self, repository_url: str, token: str) -> dict[str, str]:
+        url = public_clone_url(repository_url)
+        if not url.startswith("https://github.com/"):
+            raise HTTPException(422, "Publishing currently supports GitHub repositories.")
+        with self.lock():
+            tree = self.worktree()
+            if run_git(tree, "status", "--porcelain=v1"):
+                raise HTTPException(409, "Commit your changes in Checkpoints before publishing.")
+            if run_git(tree, "rev-parse", "HEAD").strip() == run_git(self.base, "rev-parse", "HEAD").strip():
+                raise HTTPException(409, "Commit a checkpoint before publishing this branch.")
+            run_git(tree, "push", "origin", f"HEAD:refs/heads/{self.branch}", timeout=90, authorization=token)
+            return {"branch": self.branch, "url": url.removesuffix(".git") + "/tree/" + self.branch}
 
     def restore(self, commit: str) -> dict:
         with self.lock():

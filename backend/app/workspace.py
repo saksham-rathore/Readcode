@@ -64,6 +64,10 @@ class Restore(Approval):
     commit: str = Field(max_length=64)
 
 
+class PublishBranch(Approval):
+    github_token: str = Field(min_length=10, max_length=255, pattern=r"^[A-Za-z0-9_]+$")
+
+
 class ConnectRepository(BaseModel):
     repository_url: str = Field(min_length=1, max_length=2048)
 
@@ -641,6 +645,16 @@ async def list_checkpoints(repo: RepoAccess):
 async def checkpoint(payload: Checkpoint, repo: RepoAccess, db: Database):
     await db.commit()
     return await run_in_threadpool(call_repository, repo.checkpoint, payload.title.strip())
+
+
+@router.post("/threads/{thread_id}/publish")
+async def publish_branch(payload: PublishBranch, thread: ThreadAccess, owner: Owner, db: Database):
+    project = await db.scalar(select(Project).where(Project.id == thread.project_id, Project.owner_id == owner))
+    if not project or not project.repository_url:
+        raise HTTPException(409, "Connect a GitHub repository before publishing.")
+    await db.commit()
+    repo = thread_repo(thread)
+    return await run_in_threadpool(call_repository, repo.push, project.repository_url, payload.github_token)
 
 
 @router.post("/threads/{thread_id}/restore")

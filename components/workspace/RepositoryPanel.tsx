@@ -10,9 +10,10 @@ type Changes = { status: string; diff: string };
 type Checkpoint = { id: string; title: string };
 export type RepositoryTab = "files" | "changes" | "checkpoints";
 
-export default function RepositoryPanel({ project, threadId, onConnect, onAttach, tab, onTabChange }: {
+export default function RepositoryPanel({ project, threadId, refreshKey, onConnect, onAttach, tab, onTabChange }: {
   project: Project;
   threadId?: string;
+  refreshKey?: number;
   onConnect: (project: Project) => void;
   onAttach: (file: FileContent) => void;
   tab: RepositoryTab;
@@ -25,6 +26,8 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
   const [diff, setDiff] = useState<Changes>();
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [target, setTarget] = useState("");
+  const [githubToken, setGithubToken] = useState("");
+  const [published, setPublished] = useState<{ branch: string; url: string }>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [statusAttempt, setStatusAttempt] = useState(0);
@@ -43,7 +46,7 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
       })
       .catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
     return () => controller.abort();
-  }, [project.repository_url, statusPath, statusAttempt, thread]);
+  }, [project.repository_url, statusPath, statusAttempt, thread, refreshKey]);
 
   useEffect(() => {
     if (!worktree?.ready || tab === "files") return;
@@ -141,6 +144,17 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
     });
   }
 
+  function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!githubToken) return;
+    void run(async () => {
+      const result = await workspaceRequest<{ branch: string; url: string }>(`${thread}/publish`, { approved: true, github_token: githubToken });
+      setGithubToken("");
+      setPublished(result);
+      setNotice(`Published ${result.branch} to GitHub.`);
+    });
+  }
+
   return (
     <aside className="workspace-repo" aria-label="Repository tools" aria-busy={busy}>
       <div className="workspace-section-heading"><h2><GitBranchIcon size={17} aria-hidden="true" /> {threadId ? "Worktree" : "Repository"}</h2></div>
@@ -190,6 +204,11 @@ export default function RepositoryPanel({ project, threadId, onConnect, onAttach
             <option value="">Choose a checkpoint</option>{checkpoints.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 7)} · {item.title}</option>)}
           </select></label>
           <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore changes</button>
+          {project.repository_url?.startsWith("https://github.com/") && <form className="workspace-stack" onSubmit={publish}>
+            <label>Publish branch to GitHub<input type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="GitHub token with repository write access" minLength={10} maxLength={255} required /><small>The token is used for this push only and is not saved.</small></label>
+            <button className="workspace-action" disabled={busy || !githubToken}>{busy ? "Publishing…" : "Push checkpoint"}</button>
+          </form>}
+          {published && <a href={published.url} target="_blank" rel="noopener noreferrer">View {published.branch} on GitHub</a>}
         </div>}
       </>}
     </aside>

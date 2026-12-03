@@ -8,7 +8,7 @@ const readRoutes = new RegExp(
   `^(agents|model-preference|usage|activity|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(agents|model-preference|connections/cursor|project-sources|projects|chat|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|restore|pull-requests|side-chat)|${reviewRoute})$`,
+  `^(agents|model-preference|connections/cursor|project-sources|projects|chat|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${reviewRoute})$`,
 );
 
 function error(message: string, status: number) {
@@ -53,7 +53,7 @@ async function proxy(request: NextRequest, context: RouteContext<"/api/workspace
     const result = await fetch(upstream, {
       method: request.method,
       headers: { ...session, ...(writing && { "Content-Type": "application/json" }) },
-      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(105_000),
+      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(action === "chat" ? 180_000 : 105_000),
     });
     const data = await result.json();
     if (!result.ok) return error(typeof data.detail === "string" ? data.detail : "Check your workspace input and try again.", result.status);

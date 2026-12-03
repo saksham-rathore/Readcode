@@ -83,6 +83,7 @@ export default function Workspace() {
   const [showNav, setShowNav] = useState(false);
   const [repoPreference, setRepoPreference] = useState<boolean>();
   const [repoTab, setRepoTab] = useState<RepositoryTab>("files");
+  const [repoRefresh, setRepoRefresh] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
@@ -356,6 +357,7 @@ export default function Workspace() {
       }
       setPending(items => ({ ...items, [id]: true }));
       await workspaceRequest("chat", { conversation_id: id, prompt: text });
+      setRepoRefresh(value => value + 1);
       setDrafts(items => ({ ...items, [id]: "" }));
       const result = await workspaceRequest<History>(`threads/${id}`);
       setHistories(items => ({ ...items, [id]: result }));
@@ -536,7 +538,7 @@ export default function Workspace() {
         </section>
 
         {project && <div className="workspace-repo-slot" hidden={!showRepo}>
-          <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} tab={repoTab} onTabChange={setRepoTab} onConnect={updated => {
+          <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} refreshKey={repoRefresh} tab={repoTab} onTabChange={setRepoTab} onConnect={updated => {
             setProjects(items => items.map(item => item.id === updated.id ? updated : item));
           }} onAttach={({ path, content }) => {
             if (!addToDraft(`File: ${path}\n\n${content}`)) {
