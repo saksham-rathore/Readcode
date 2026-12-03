@@ -62,6 +62,55 @@ function messageTime(value: string) {
   return `${day} ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
 }
 
+function ProjectSwitcher({ projects, projectId, disabled, onChange }: { projects: Project[]; projectId: string; disabled: boolean; onChange: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const options = useRef<Array<HTMLButtonElement | null>>([]);
+  const selected = projects.find(item => item.id === projectId);
+
+  useEffect(() => {
+    if (!open) return;
+    options.current[Math.max(0, projects.findIndex(item => item.id === projectId))]?.focus();
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !picker.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open, projectId, projects]);
+
+  function closeAndFocus() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return <div className="workspace-project-picker" ref={picker} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
+    <button ref={trigger} type="button" className="workspace-nav-project-select" aria-label="Choose project" aria-haspopup="menu" aria-expanded={open} aria-controls="workspace-project-menu" disabled={disabled || !projects.length} onClick={() => setOpen(value => !value)} onKeyDown={event => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
+      if (event.key === "Escape" && open) { event.preventDefault(); setOpen(false); }
+    }}>
+      <FolderSimpleIcon size={16} aria-hidden="true" />
+      <span className="workspace-project-name">{selected?.name ?? "Workspace"}</span>
+      <CaretDownIcon className="workspace-project-chevron" size={14} aria-hidden="true" />
+    </button>
+    <div id="workspace-project-menu" className="workspace-project-menu" role="menu" aria-label="Projects" aria-hidden={!open}>
+      {projects.map((item, index) => <button key={item.id} ref={element => { options.current[index] = element; }} type="button" role="menuitemradio" aria-checked={item.id === projectId} tabIndex={-1} onClick={() => { onChange(item.id); closeAndFocus(); }} onKeyDown={event => {
+        if (event.key === "Escape") { event.preventDefault(); closeAndFocus(); }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? projects.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + projects.length) % projects.length;
+          options.current[next]?.focus();
+        }
+      }}>
+        <span>{item.name}</span>
+        {item.id === projectId && <CheckIcon size={15} weight="bold" aria-hidden="true" />}
+      </button>)}
+    </div>
+  </div>;
+}
+
 export default function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[] | null>(null);
@@ -489,17 +538,11 @@ export default function Workspace() {
   return (
     <main className="workspace-shell" data-theme={browserTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
-        <label className="workspace-nav-project-select">
-          <FolderSimpleIcon size={15} aria-hidden="true" />
-          <select aria-label="Project" value={projectId} disabled={creatingThread || !projects.length} onChange={event => {
-            setProjectId(event.target.value);
+        <ProjectSwitcher projects={projects} projectId={projectId} disabled={creatingThread} onChange={id => {
+            setProjectId(id);
             setThreadId("");
             setNotice("");
-          }}>
-            {!projects.length && <option value="">Workspace</option>}
-            {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
+          }} />
         <div className="workspace-sidebar-tools" data-search-open={searchOpen}>
           <button type="button" className="workspace-icon workspace-round-action" aria-label={searchOpen ? "Close thread search" : "Search threads"} title={searchOpen ? "Close search" : "Search threads"} aria-expanded={searchOpen} onClick={() => { if (searchOpen) setSearch(""); setSearchOpen(value => !value); }}><MagnifyingGlassIcon size={18} /></button>
           <input ref={threadSearch} className="workspace-search-input" type="search" aria-label="Search threads" placeholder="Search threads" value={search} disabled={!searchOpen} tabIndex={searchOpen ? 0 : -1} onChange={event => setSearch(event.target.value)} />
@@ -610,12 +653,6 @@ export default function Workspace() {
                 <button className="workspace-send" aria-label="Send message" title="Send message" disabled={!canSend}><ArrowUpIcon size={17} weight="bold" /></button>
               </div>
             </div>
-            {project && <div className="workspace-composer-meta">
-              <span><FolderSimpleIcon size={14} /> {project.name}</span>
-              {thread && <select aria-label="Task status" value={thread.task_status} disabled={savingTask || pending[threadId]} onChange={event => void updateTask(thread.agent_id, event.target.value as TaskStatus)}>
-                <option value="open">Open</option><option value="in_progress">Working</option><option value="done">Settled</option>
-              </select>}
-            </div>}
           </form>
         </section>
 
