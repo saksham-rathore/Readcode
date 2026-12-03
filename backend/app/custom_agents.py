@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings
 from .model_providers import Model, get_model
-from .models import CustomAgent
+from .models import CustomAgent, ProviderConnection
 
 
 def cipher(settings: Settings) -> Fernet:
@@ -35,6 +35,15 @@ def public_id(agent: CustomAgent) -> str:
 
 
 async def require_agent(db: AsyncSession, owner: str, settings: Settings, agent_id: str) -> Model:
+    if agent_id in {"cursor", "copilot"}:
+        connection = await db.get(ProviderConnection, (owner, agent_id))
+        if connection is None:
+            raise HTTPException(422, "Connect this provider before choosing it.")
+        try:
+            token = cipher(settings).decrypt(connection.encrypted_token.encode()).decode()
+        except InvalidToken:
+            raise HTTPException(503, "This provider connection could not be read. Connect it again.") from None
+        return Model("Cursor" if agent_id == "cursor" else "GitHub Copilot", "auto", "", SecretStr(token), agent_id)
     if agent_id.startswith("custom-"):
         raw = agent_id.removeprefix("custom-")
         if len(raw) != 32:

@@ -5,7 +5,7 @@ import { workspaceRequest } from "./api";
 
 type Budget = { period: string; limit: number; used: number; partial: boolean; resets_at: string };
 type CostBudget = { period: string; limit_usd: number; used_usd: number; partial: boolean; resets_at: string };
-type Usage = { models: { input_tokens: number | null; output_tokens: number | null; estimated_cost_usd: number | null }[]; budgets: Budget[]; cost_budgets: CostBudget[] };
+type Usage = { models: { input_tokens: number | null; output_tokens: number | null; estimated_cost_usd: number | null }[]; budgets: Budget[]; cost_budgets?: CostBudget[] };
 const number = new Intl.NumberFormat();
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 
@@ -46,8 +46,9 @@ export default function SidebarUsage({ model }: { model: string }) {
         <progress aria-label={`${budget.period} token budget used`} max={budget.limit || 1} value={Math.min(budget.used, budget.limit)} />
       </div>;
     })}
-    {!error && usage?.cost_budgets.length === 0 && <p>No cost limit configured.</p>}
-    {!error && usage?.cost_budgets.map(budget => {
+    {!error && usage && !usage.cost_budgets && <p>Cost limits unavailable from this server.</p>}
+    {!error && usage?.cost_budgets?.length === 0 && <p>No cost limit configured.</p>}
+    {!error && usage?.cost_budgets?.map(budget => {
       const percent = budget.limit_usd > 0 ? Math.min(100, Math.round(budget.used_usd / budget.limit_usd * 100)) : 0;
       return <div className="workspace-guide-usage-budget" key={`cost-${budget.period}`}>
         <div><span>{budget.period} cost limit</span><span>{dollars.format(budget.used_usd)} / {dollars.format(budget.limit_usd)}</span></div>

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from hashlib import sha256
+import asyncio
+import tempfile
 
 import httpx
 from fastapi import HTTPException
@@ -86,6 +88,42 @@ async def complete(
     base = model.base_url.rstrip("/")
     key = model.key.get_secret_value().strip()
     try:
+        if model.protocol == "cursor":
+            from cursor_sdk import Agent, LocalAgentOptions
+            def ask_cursor():
+                with tempfile.TemporaryDirectory(prefix="readcode-cursor-") as directory:
+                    agent = Agent.create(model="auto", api_key=key, local=LocalAgentOptions(cwd=directory))
+                    try:
+                        prompt = system + "\n\n" + "\n\n".join(f"{message['role']}: {message['content']}" for message in messages)
+                        return agent.send(prompt).text()
+                    finally:
+                        agent.close()
+            try:
+                answer = await asyncio.to_thread(ask_cursor)
+            except Exception:
+                raise HTTPException(502, "Cursor could not answer. Check your API key and account access.") from None
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("No text response from Cursor")
+            return Completion(answer, None, None)
+        if model.protocol == "copilot":
+            from copilot import CopilotClient
+            from copilot.generated.rpc import PermissionDecisionReject
+            copilot = CopilotClient(github_token=key, use_logged_in_user=False)
+            try:
+                session = await copilot.create_session(model="auto", available_tools=[], on_permission_request=lambda _request, _invocation: PermissionDecisionReject())
+                prompt = system + "\n\n" + "\n\n".join(f"{message['role']}: {message['content']}" for message in messages)
+                response = await session.send_and_wait(prompt)
+                answer = response.data.content if response and response.data else None
+                if not isinstance(answer, str) or not answer.strip():
+                    raise ValueError("No text response from Copilot")
+                return Completion(answer, None, None)
+            except Exception:
+                raise HTTPException(502, "GitHub Copilot could not answer. Check your Copilot subscription or reconnect.") from None
+            finally:
+                try:
+                    await copilot.stop()
+                except Exception:
+                    pass
         if model.protocol == "anthropic":
             response = await client.post(
                 f"{base}/messages",

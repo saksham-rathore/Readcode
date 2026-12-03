@@ -17,7 +17,7 @@ from .config import get_settings
 from .model_providers import complete, model_catalog
 from .custom_agents import cipher, public_id, require_agent
 from .model_usage import UsageSummary, summarize_usage, usage_record
-from .models import Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, Project, SideConversation, WorkspaceActivity, now_utc
+from .models import Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, ModelPreference, Project, ProviderConnection, SideConversation, WorkspaceActivity, now_utc
 from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .pr_review import ApplyEdit, PublishComment, RetryCI, ReviewHost, ReviewRepository, ReviewRequest, Suggestion, edited_content, revision
 from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
@@ -171,7 +171,49 @@ async def list_agents(owner: Owner, db: Database):
     ]
     custom = await db.scalars(select(CustomAgent).where(CustomAgent.owner_id == owner).order_by(CustomAgent.label))
     agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True) for agent in custom)
+    connections = await db.scalars(select(ProviderConnection).where(ProviderConnection.owner_id == owner))
+    for connection in connections:
+        if connection.provider in {"cursor", "copilot"}:
+            agents.append(WorkspaceModelRead(id=connection.provider, label="Cursor" if connection.provider == "cursor" else "GitHub Copilot", model="Cursor" if connection.provider == "cursor" else "Copilot", available=True))
     return agents
+
+
+class CursorConnectionInput(BaseModel):
+    api_key: str = Field(min_length=12, max_length=2048)
+
+
+@router.post("/connections/cursor")
+async def connect_cursor(payload: CursorConnectionInput, owner: Owner, db: Database):
+    key = payload.api_key.strip()
+    if not key:
+        raise HTTPException(422, "Enter a Cursor API key.")
+    connection = await db.get(ProviderConnection, (owner, "cursor"))
+    if connection is None:
+        connection = ProviderConnection(owner_id=owner, provider="cursor", encrypted_token="", display_name="Cursor")
+        db.add(connection)
+    connection.encrypted_token = cipher(get_settings()).encrypt(key.encode()).decode()
+    await db.commit()
+    return {"connected": True}
+
+
+@router.get("/model-preference")
+async def get_model_preference(owner: Owner, db: Database):
+    preference = await db.get(ModelPreference, owner)
+    return {"agent_id": preference.agent_id if preference else None}
+
+
+@router.post("/model-preference")
+async def set_model_preference(payload: AgentSelection, owner: Owner, db: Database):
+    await require_agent(db, owner, get_settings(), payload.agent_id)
+    preference = await db.get(ModelPreference, owner)
+    if preference is None:
+        preference = ModelPreference(owner_id=owner, agent_id=payload.agent_id)
+        db.add(preference)
+    else:
+        preference.agent_id = payload.agent_id
+    await db.execute(update(ConversationTask).where(ConversationTask.conversation_id.in_(select(Conversation.id).where(Conversation.owner_id == owner))).values(agent_id=payload.agent_id))
+    await db.commit()
+    return {"agent_id": payload.agent_id}
 
 
 class CustomAgentInput(BaseModel):

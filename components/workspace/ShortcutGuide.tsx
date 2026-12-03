@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftIcon, ChatsIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ChatsIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import type { Agent } from "./api";
 
@@ -119,19 +119,21 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
   </form>;
 }
 
-export default function ShortcutGuide({ open, onClose, onSelect, onBack, active, hasProject, children }: {
+export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenNotch, active, hasProject, overview, children }: {
   open: boolean;
   active: ShortcutKey | null;
   onClose: () => void;
   onSelect: (key: ShortcutKey) => void;
   onBack: () => void;
+  onOpenNotch: () => void;
   hasProject: boolean;
+  overview?: ReactNode;
   children: ReactNode;
 }) {
   const title = shortcuts.find(shortcut => shortcut.key === active)?.title ?? "Workspace shortcuts";
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (open) heading.current?.focus();
+    if (open) heading.current?.focus({ preventScroll: true });
   }, [open, active]);
 
   return (
@@ -147,11 +149,14 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, active,
         onSelect(match.key);
       }
     }}>
-      <button type="button" className="workspace-icon workspace-shortcuts-close" aria-label="Close shortcuts" onClick={onClose}>
-        <XIcon size={17} />
-      </button>
-      {active && <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>}
+      <div className="workspace-shortcuts-toolbar">
+        {active
+          ? <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>
+          : <button type="button" className="workspace-shortcuts-notch" onClick={onOpenNotch} title="Open Universal Notch"><PictureInPictureIcon size={16} aria-hidden="true" /><span>Open Notch</span></button>}
+        <button type="button" className="workspace-icon workspace-shortcuts-close" aria-label="Close shortcuts" onClick={onClose}><XIcon size={17} /></button>
+      </div>
       <div className="workspace-shortcuts-content">
+        {overview && !active && <div className="workspace-shortcuts-overview">{overview}</div>}
         <h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{title}</h2>
         {active ? children : <ul className="workspace-shortcuts-list" role="list">
           {shortcuts.map(({ key, title, icon: Icon }) => (

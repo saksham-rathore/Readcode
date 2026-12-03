@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr = SecretStr("")
     groq_models: str = "openai/gpt-oss-120b"
     xai_api_key: SecretStr = SecretStr("")
-    xai_models: str = "grok-4.7"
+    xai_models: str = "grok-4.7,grok-4.6,grok-4.5"
     allowed_origins: str = "http://localhost:3000"
     trusted_hosts: str = "localhost,127.0.0.1"
     workspace_dir: str = "./data/workspaces"

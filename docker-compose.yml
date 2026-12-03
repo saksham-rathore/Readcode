@@ -41,7 +41,7 @@ services:
       GROQ_API_KEY:
       GROQ_MODELS:
       XAI_API_KEY:
-      XAI_MODELS:
+      XAI_MODELS: ${XAI_MODELS:-grok-4.7,grok-4.6,grok-4.5}
       ALLOWED_ORIGINS: http://localhost:3000
       TRUSTED_HOSTS: localhost,127.0.0.1,api
       OAUTH_APP_ORIGIN: ${OAUTH_APP_ORIGIN:-http://localhost:3000}

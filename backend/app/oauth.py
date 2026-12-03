@@ -6,9 +6,10 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, EmailStr, Field, SecretStr, TypeAdapter, ValidationError
 from sqlalchemy.exc import IntegrityError
 
-from .auth import Database, SignedIn, create_session, limit_attempts
+from .auth import ActiveSession, Database, SignedIn, create_session, limit_attempts, ACCOUNT_OWNER_PREFIX
 from .config import get_settings
-from .models import Account, OAuthIdentity
+from .models import Account, OAuthIdentity, ProviderConnection
+from .custom_agents import cipher
 
 router = APIRouter(prefix="/v1/auth/oauth")
 Provider = Literal["google", "github"]
@@ -24,6 +25,35 @@ PROVIDERS = {
 class Exchange(BaseModel):
     code: SecretStr = Field(min_length=1, max_length=2048)
     verifier: str = Field(pattern=PKCE_PATTERN)
+
+
+@router.post("/github/connect")
+async def connect_copilot(payload: Exchange, session: ActiveSession, request: Request, db: Database):
+    client_id, secret, callback = provider_config("github")
+    code = payload.code.get_secret_value()
+    await limit_attempts(request, f"oauth:github:connect:{code}")
+    try:
+        result = await request.app.state.http.post(PROVIDERS["github"][1], headers={"Accept": "application/json"}, timeout=8, data={
+            "client_id": client_id, "client_secret": secret, "redirect_uri": callback,
+            "grant_type": "authorization_code", "code": code, "code_verifier": payload.verifier,
+        })
+        token = result.raise_for_status().json().get("access_token")
+        if not isinstance(token, str) or not token:
+            raise ValueError("Missing GitHub token")
+        profile = (await request.app.state.http.get("https://api.github.com/user", headers={
+            "Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": "Readcode",
+        }, timeout=8)).raise_for_status().json()
+    except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+        raise HTTPException(502, "GitHub connection failed. Try signing in again.") from None
+    owner = f"{ACCOUNT_OWNER_PREFIX}{session.account_id}"
+    connection = await db.get(ProviderConnection, (owner, "copilot"))
+    if connection is None:
+        connection = ProviderConnection(owner_id=owner, provider="copilot", encrypted_token="", display_name="")
+        db.add(connection)
+    connection.encrypted_token = cipher(get_settings()).encrypt(token.encode()).decode()
+    connection.display_name = str(profile.get("login") or "GitHub")[:120]
+    await db.commit()
+    return {"connected": True}
 
 
 def provider_config(provider: Provider) -> tuple[str, str, str]:

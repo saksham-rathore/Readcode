@@ -47,6 +47,20 @@ class CustomAgent(Base):
     encrypted_api_key: Mapped[str] = mapped_column(Text)
 
 
+class ProviderConnection(Base):
+    __tablename__ = "provider_connections"
+    owner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16), primary_key=True)
+    encrypted_token: Mapped[str] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(String(120))
+
+
+class ModelPreference(Base):
+    __tablename__ = "model_preferences"
+    owner_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    agent_id: Mapped[str] = mapped_column(String(64))
+
+
 class Project(Base):
     __tablename__ = "projects"
     __table_args__ = (Index("ix_projects_owner_updated", "owner_id", "updated_at"),)

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { BrowserIcon, FolderSimpleIcon, GithubLogoIcon, LightningIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, BrowserIcon, FolderSimpleIcon, GithubLogoIcon, LightningIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Project } from "./api";
 
 const actions = {
@@ -104,7 +104,8 @@ export default function WorkspaceActions({
         <Dialog.Backdrop className="workspace-source-backdrop" />
         <Dialog.Popup className="workspace-source-popup workspace-actions-popup">
           <div className="workspace-source-top">
-            <Dialog.Title>Workspace actions</Dialog.Title>
+            <span className="workspace-actions-heading-icon"><LightningIcon size={18} weight="fill" aria-hidden="true" /></span>
+            <div className="workspace-actions-heading"><Dialog.Title>Workspace actions</Dialog.Title><p>Tools for this project and thread</p></div>
             <Dialog.Close className="workspace-icon" aria-label="Close workspace actions"><XIcon size={16} /></Dialog.Close>
           </div>
           <div className="workspace-source-form workspace-actions-body">
@@ -112,8 +113,9 @@ export default function WorkspaceActions({
               {(Object.keys(actions) as Action[]).map(action => {
                 const { label, description, icon: Icon } = actions[action];
                 return <li key={action}><button type="button" className="workspace-quiet" disabled={Boolean(busy) || !enabled(action)} onClick={() => void run(action)}>
-                  <Icon size={18} aria-hidden="true" />
+                  <span className="workspace-action-option-icon"><Icon size={18} aria-hidden="true" /></span>
                   <span><strong>{label}</strong><small>{description}</small></span>
+                  <ArrowUpRightIcon className="workspace-action-option-arrow" size={15} aria-hidden="true" />
                 </button></li>;
               })}
             </ul>

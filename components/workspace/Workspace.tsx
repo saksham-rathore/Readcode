@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, CaretDownIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckCircleIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { workspaceRequest, type Agent, type History, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
@@ -20,6 +20,7 @@ import "./workspace.css";
 
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
+const notchDesktopNotice = "Open Readcode in the desktop app to use Universal Notch.";
 type Theme = "light" | "dark";
 type Account = { email: string; display_name: string | null; avatar: string };
 type SpeechCapture = {
@@ -114,6 +115,22 @@ export default function Workspace() {
     return () => controller.abort();
   }, [showShortcuts, showProfile]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const connection = url.searchParams.get("connection");
+    if (!connection) return;
+    const timer = window.setTimeout(() => setNotice(connection === "copilot" ? "GitHub Copilot connected. Choose it from Models." : "GitHub Copilot could not connect. Try Connect again."), 0);
+    url.searchParams.delete("connection");
+    window.history.replaceState(null, "", url);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (notice !== notchDesktopNotice) return;
+    const timer = window.setTimeout(() => setNotice(current => current === notchDesktopNotice ? "" : current), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   function toggleMicrophone() {
     if (speech.current) {
       speech.current.stop();
@@ -184,7 +201,11 @@ export default function Workspace() {
       .then(items => {
         if (controller.signal.aborted) return;
         setAgents(items);
-        setDraftAgent(items.find(agent => agent.available)?.id ?? "default");
+        void workspaceRequest<{ agent_id: string | null }>("model-preference", undefined, controller.signal)
+          .then(preference => {
+            if (!controller.signal.aborted) setDraftAgent(items.find(agent => agent.id === preference.agent_id && agent.available)?.id ?? items.find(agent => agent.available)?.id ?? "default");
+          })
+          .catch(() => { if (!controller.signal.aborted) setDraftAgent(items.find(agent => agent.available)?.id ?? "default"); });
       })
       .catch((error: Error) => { if (!controller.signal.aborted) setModelError(error.message); });
     return () => controller.abort();
@@ -299,6 +320,7 @@ export default function Workspace() {
       case "D":
         setRepoTab(key === "F" ? "files" : "changes");
         setRepositoryOpen(true);
+        setShowShortcuts(false);
         break;
       default:
         setActiveSurface(key);
@@ -486,8 +508,16 @@ export default function Workspace() {
               }} />
               <div className="workspace-composer-tools">
                 <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a repository file" title="Attach a repository file" disabled={!project || creatingThread} onClick={openFiles}><PaperclipIcon size={18} /></button>
-                <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onSelect={id => {
-                  if (thread) {
+                <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
+                  void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message));
+                }} onSelect={(id, scope) => {
+                  if (scope === "all") {
+                    void workspaceRequest("model-preference", { agent_id: id }).then(() => {
+                      setDraftAgent(id);
+                      setThreads(items => items.map(item => ({ ...item, agent_id: id })));
+                      setHistories(items => Object.fromEntries(Object.entries(items).map(([key, value]) => [key, { ...value, agent_id: id }])));
+                    }).catch((reason: Error) => setModelError(reason.message));
+                  } else if (thread) {
                     if (id !== thread.agent_id) void updateTask(id, thread.task_status);
                   } else setDraftAgent(id);
                 }} />
@@ -514,28 +544,24 @@ export default function Workspace() {
             }
           }} />
         </div>}
-        {project && !showRepo && !showShortcuts && <aside className="workspace-guide" aria-label="Workspace workflow">
+        <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)} onOpenNotch={() => {
+          if (!desktop) { setNotice(notchDesktopNotice); return; }
+          void desktop.openNotch(projectId || undefined, threadId || undefined).then(opened => {
+            if (!opened) setNotice("Universal Notch is still starting. Try again in a moment.");
+          }).catch(() => setNotice("Could not open Universal Notch."));
+        }} overview={project && <div className="workspace-guide" aria-label="Workspace workflow">
           <div className="workspace-guide-agent"><span><AgentAvatar type={thread?.avatar ?? "clover"} size={56} /></span><div><small>YOUR WORKSPACE</small><h2>{thread ? "Keep this task moving" : "Start with a task"}</h2><p>{thread ? thread.title : project.name}</p></div></div>
           <div className="workspace-guide-summary"><span>PROJECT</span><strong>{project.name}</strong><span>STATUS</span><strong>{thread ? thread.task_status.replace("_", " ") : "Ready"}</strong></div>
           <SidebarUsage model={agents?.find(item => item.id === agentId)?.label ?? "Choose a model"} />
           <h3>From idea to review</h3>
           <div className="workspace-guide-steps">
-            <button type="button" onClick={() => setAdding(true)}><b>01</b><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><span aria-hidden="true">↗</span></button>
-            <button type="button" onClick={() => { setThreadId(""); setShowNav(false); }}><b>02</b><span><strong>Thread</strong><small>Ask your model on a task branch</small></span><span aria-hidden="true">↗</span></button>
-            <button type="button" disabled={!thread} onClick={() => { setRepoTab("files"); setRepositoryOpen(true); }}><b>03</b><span><strong>Files</strong><small>Open the worktree and edit code</small></span><span aria-hidden="true">↗</span></button>
-            <button type="button" disabled={!thread} onClick={() => { setRepoTab("changes"); setRepositoryOpen(true); }}><b>04</b><span><strong>Changes</strong><small>Inspect the diff before keeping it</small></span><span aria-hidden="true">↗</span></button>
-            <button type="button" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); }}><b>05</b><span><strong>Checkpoints</strong><small>Save a version you can return to</small></span><span aria-hidden="true">↗</span></button>
+            <button type="button" onClick={() => setAdding(true)}><span className="workspace-guide-step-icon"><FolderSimpleIcon size={17} aria-hidden="true" /></span><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
+            <button type="button" onClick={() => { setThreadId(""); setShowNav(false); }}><span className="workspace-guide-step-icon"><NotePencilIcon size={17} aria-hidden="true" /></span><span><strong>Thread</strong><small>Ask your model on a task branch</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
+            <button type="button" disabled={!thread} onClick={() => selectSurface("F")}><span className="workspace-guide-step-icon"><FilesIcon size={17} aria-hidden="true" /></span><span><strong>Files</strong><small>Open the worktree and edit code</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
+            <button type="button" disabled={!thread} onClick={() => selectSurface("D")}><span className="workspace-guide-step-icon"><GitBranchIcon size={17} aria-hidden="true" /></span><span><strong>Changes</strong><small>Inspect the diff before keeping it</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
+            <button type="button" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); setShowShortcuts(false); }}><span className="workspace-guide-step-icon"><CheckCircleIcon size={17} aria-hidden="true" /></span><span><strong>Checkpoints</strong><small>Save a version you can return to</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
           </div>
-          <h3>More tools</h3>
-          <div className="workspace-guide-more">
-            <button type="button" onClick={() => { setShowShortcuts(true); setActiveSurface("B"); }}>Browser ↗</button>
-            <button type="button" onClick={() => selectSurface("T")}>Terminal ↗</button>
-            <button type="button" disabled={!thread} onClick={() => { setShowShortcuts(true); setActiveSurface("S"); }}>Side Chat ↗</button>
-            <button type="button" onClick={() => { setShowShortcuts(true); setActiveSurface("P"); }}>Pull requests ↗</button>
-            {desktop && <button type="button" onClick={() => void desktop.openNotch(projectId, threadId || undefined).catch(() => setNotice("Could not open Universal Notch."))}>Open Notch ↗</button>}
-          </div>
-        </aside>}
-        <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)}>
+        </div>}>
           {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (
             <WorkspacePreview key={activeSurface} device={activeSurface === "M"} />
           )}

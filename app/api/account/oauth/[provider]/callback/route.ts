@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { accountBackend, cookieOptions, setSession, validSession } from "@/lib/account-server";
+import { accountBackend, cookieOptions, setSession, validSession, sessionAuthorization } from "@/lib/account-server";
 import { accountRedirect, isOAuthProvider, oauthCookie } from "@/lib/account-oauth";
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -10,15 +10,17 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/acco
   if (!isOAuthProvider(provider)) return new NextResponse(null, { status: 404 });
   const cookie = oauthCookie(provider);
   const [storedMode, expectedState, verifier] = request.cookies.get(cookie)?.value.split(".") ?? [];
-  const mode = storedMode === "sign-up" ? "sign-up" : "sign-in";
+  const mode = storedMode === "connect" && provider === "github" ? "connect" : storedMode === "sign-up" ? "sign-up" : "sign-in";
   const state = request.nextUrl.searchParams.get("state") ?? "";
   if (!expectedState || !verifier || !tokenPattern.test(expectedState) || !tokenPattern.test(verifier) ||
     !tokenPattern.test(state) || !timingSafeEqual(Buffer.from(expectedState), Buffer.from(state))) {
-    return accountRedirect(request, mode, "expired");
+    return mode === "connect" ? NextResponse.redirect(new URL("/workspace?connection=expired", request.url)) : accountRedirect(request, mode, "expired");
   }
 
   function finish(error?: string) {
-    const response = accountRedirect(request, mode, error);
+    const response = mode === "connect"
+      ? NextResponse.redirect(new URL(`/workspace?connection=${error ?? "copilot"}`, request.url))
+      : accountRedirect(request, mode === "sign-up" ? "sign-up" : "sign-in", error);
     response.cookies.set(cookie, "", { ...cookieOptions, maxAge: 0 });
     return response;
   }
@@ -27,6 +29,15 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/acco
   if (request.nextUrl.searchParams.has("error")) return finish("cancelled");
   if (!code || code.length > 2048) return finish("failed");
   try {
+    if (mode === "connect") {
+      const session = sessionAuthorization(request);
+      if (!session) return finish("expired");
+      const connected = await accountBackend("oauth/github/connect", {
+        method: "POST", headers: { ...session, "Content-Type": "application/json" },
+        body: JSON.stringify({ code, verifier }),
+      }, 25000);
+      return finish(connected.ok ? undefined : "failed");
+    }
     const upstream = await accountBackend(`oauth/${provider}/exchange`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

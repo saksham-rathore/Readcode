@@ -1,85 +1,140 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import type { Agent } from "./api";
+import { ArrowRightIcon, CaretDownIcon, CheckIcon, CubeIcon, GithubLogoIcon, PlusIcon, RobotIcon } from "@phosphor-icons/react";
+import { workspaceRequest, type Agent } from "./api";
 
-export default function ModelPicker({ agents, error, selectedId, locked, onSelect, openRequest = 0 }: {
+function ProviderIcon({ agent }: { agent: Agent }) {
+  if (agent.id === "cursor") return <CubeIcon size={16} weight="fill" />;
+  if (agent.id === "copilot") return <GithubLogoIcon size={16} weight="fill" />;
+  if (agent.id.startsWith("custom-")) return <RobotIcon size={16} />;
+  const name = agent.label.toLowerCase();
+  const file = name.includes("anthropic") ? "claude-color.png" : name.includes("gemini") ? "gemini-color.png" : name.includes("grok") ? "grok.png" : "openai.png";
+  return <Image src={`/landing/providers/${file}`} alt="" width={16} height={16} />;
+}
+
+function providerName(agent: Agent) {
+  return agent.id.startsWith("custom-") ? "My agents" : agent.label === "xAI Grok" ? "Grok" : agent.label;
+}
+
+function modelName(agent: Agent) {
+  if (agent.id.startsWith("custom-")) return agent.label;
+  if (agent.label === "xAI Grok") return agent.model.replace(/^grok-/i, "Grok ").replaceAll("-", " ");
+  if (agent.label === "Google Gemini") return agent.model.replace(/^gemini-/i, "Gemini ").replaceAll("-", " ").replace(/\bflash\b/i, "Flash");
+  return agent.model;
+}
+
+export default function ModelPicker({ agents, error, selectedId, locked, onSelect, onManageAgents, onConnected, openRequest = 0 }: {
   agents: Agent[] | null;
   error: string;
   selectedId: string;
   locked: boolean;
-  onSelect: (agentId: string) => void;
+  onSelect: (agentId: string, scope: "this" | "all") => void;
+  onManageAgents: () => void;
+  onConnected: () => void;
   openRequest?: number;
 }) {
   const portalContainer = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
-  const selected = agents?.find(agent => agent.id === selectedId);
-  const missing = agents && !selected;
-  const query = search.trim().toLowerCase();
-  const models = agents?.filter(agent => `${agent.model} ${agent.label} ${agent.id.startsWith("custom-") ? "my agent" : ""}`.toLowerCase().includes(query));
+  const [scope, setScope] = useState<"this" | "all">("this");
+  const [cursorKey, setCursorKey] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState("");
+  const [showCursorForm, setShowCursorForm] = useState(false);
+  useEffect(() => {
+    if (!openRequest) return;
+    const timer = window.setTimeout(() => setOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [openRequest]);
+  const placeholders: Agent[] = [
+    { id: "cursor", label: "Cursor", model: "Cursor", available: false },
+    { id: "copilot", label: "GitHub Copilot", model: "GitHub Copilot", available: false },
+  ];
+  const options = [...(agents ?? []), ...placeholders.filter(item => !agents?.some(agent => agent.id === item.id))];
+  const selected = options.find(agent => agent.id === selectedId);
+  const modelGroups = Object.values(options.filter(agent => agent.id !== "cursor" && agent.id !== "copilot" && agent.label !== "Groq").reduce<Record<string, Agent[]>>((groups, agent) => {
+    const provider = providerName(agent);
+    (groups[provider] ??= []).push(agent);
+    return groups;
+  }, {}));
+  const connectedServices = options.filter(agent => (agent.id === "cursor" || agent.id === "copilot") && agent.available);
+  const disconnectedServices = options.filter(agent => (agent.id === "cursor" || agent.id === "copilot") && !agent.available);
 
-  function changeOpen(value: boolean) {
-    setOpen(value);
-    if (!value) setSearch("");
+  function choose(agent: Agent) {
+    if (!agent.available) {
+      if (agent.id === "cursor") { setShowCursorForm(true); setConnectError(""); }
+      else if (agent.id === "copilot") router.push("/api/account/oauth/github?mode=connect");
+      else { setOpen(false); onManageAgents(); }
+      return;
+    }
+    onSelect(agent.id, scope);
+    setOpen(false);
   }
 
-  return (
-    <div className="workspace-model-control" ref={portalContainer}>
-      <Popover.Root open={open} onOpenChange={changeOpen}>
-        <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
-          <span>{selected?.model ?? "Models"}</span>
-          <CaretDownIcon size={13} />
-        </Popover.Trigger>
-        <Popover.Portal container={portalContainer}>
-          <Popover.Positioner className="workspace-model-positioner" side="top" align="end" sideOffset={9} collisionPadding={12}>
-            <Popover.Popup className="workspace-model-popup">
-              <div className="workspace-model-heading">
-                <Popover.Title>Models</Popover.Title>
-                {agents && <span>{agents.filter(agent => agent.available).length} of {agents.length} available</span>}
-              </div>
-              <label className="workspace-model-search">
-                <MagnifyingGlassIcon size={16} />
-                <input type="search" aria-label="Search models" placeholder="Search models…" value={search}
-                  onChange={event => setSearch(event.target.value)} onKeyDown={event => {
-                    if (event.key === "Enter") event.preventDefault();
-                  }} />
-              </label>
+  async function connectCursor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (connecting) return;
+    setConnecting(true);
+    setConnectError("");
+    try {
+      await workspaceRequest("connections/cursor", { api_key: cursorKey });
+      setCursorKey("");
+      setShowCursorForm(false);
+      onConnected();
+    } catch (reason) { setConnectError((reason as Error).message); }
+    finally { setConnecting(false); }
+  }
+
+  return <div className="workspace-model-control" ref={portalContainer}>
+    <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); } }}>
+      <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
+        <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} />
+      </Popover.Trigger>
+      <Popover.Portal container={portalContainer}>
+        <Popover.Positioner className="workspace-model-positioner" side="top" align="end" sideOffset={9} collisionPadding={12}>
+          <Popover.Popup className="workspace-model-popup workspace-model-popup-ref">
+            {showCursorForm ? <form className="workspace-cursor-connect" onSubmit={connectCursor}>
+              <strong>Connect Cursor</strong>
+              <p>Paste a Cursor API key to use your Cursor account in Readcode.</p>
+              <input type="password" autoFocus autoComplete="off" aria-label="Cursor API key" placeholder="Cursor API key" value={cursorKey} onChange={event => setCursorKey(event.target.value)} />
+              {connectError && <small role="alert">{connectError}</small>}
+              <div><button type="button" onClick={() => setShowCursorForm(false)}>Back</button><button type="submit" disabled={connecting || cursorKey.trim().length < 12}>{connecting ? "Connecting…" : "Connect"}</button></div>
+            </form> : <>
               {error && <p className="workspace-model-message" role="status">{error}</p>}
               {!agents && !error && <p className="workspace-model-message" role="status">Loading models…</p>}
-              {missing && <p className="workspace-model-message">The saved model is unavailable. Choose an available model to continue.</p>}
-              {locked && <p className="workspace-model-message">Model selection is paused while the thread updates.</p>}
-              {models?.length === 0 && <p className="workspace-model-message" role="status">{query ? "No matching models." : "No models are configured."}</p>}
-              {Boolean(models?.length) && (
-                <ul className="workspace-model-list">
-                  {models?.map(agent => (
-                    <li key={agent.id}>
-                      <button type="button" aria-pressed={agent.id === selectedId} aria-disabled={!agent.available || locked}
-                        onClick={() => {
-                          if (!agent.available || locked) return;
-                          onSelect(agent.id);
-                          changeOpen(false);
-                        }}>
-                        <span className="workspace-model-name">
-                          <span className="workspace-model-title"><strong>{agent.model}</strong>{agent.id.startsWith("custom-") && <em>My agent</em>}</span>
-                          {agent.label !== agent.model && !(agent.id.startsWith("custom-") && agent.label === "My agent") && <small>{agent.label}</small>}
-                        </span>
-                        <span className="workspace-model-status" data-available={agent.available}>
-                          {agent.available ? "Available" : "Setup required"}
-                        </span>
-                        <CheckIcon size={16} className="workspace-model-check" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-    </div>
-  );
+              <div className="workspace-model-groups">
+                {modelGroups.map(group => <section className="workspace-provider-group" key={providerName(group[0])}>
+                  <h3><span className="workspace-provider-heading-icon" aria-hidden="true"><ProviderIcon agent={group[0]} /></span>{providerName(group[0])}</h3>
+                  <ul className="workspace-provider-models">{group.map(agent => <li key={agent.id}>
+                    <button type="button" aria-pressed={agent.id === selectedId} disabled={locked} onClick={() => choose(agent)}>
+                      <span className="workspace-model-name"><strong>{modelName(agent)}</strong></span>
+                      {agent.id === selectedId && <CheckIcon size={16} weight="bold" className="workspace-model-check" aria-hidden="true" />}
+                    </button>
+                  </li>)}</ul>
+                </section>)}
+                {connectedServices.map(agent => <section className="workspace-provider-group" key={agent.id}>
+                  <h3><span className="workspace-provider-heading-icon" aria-hidden="true"><ProviderIcon agent={agent} /></span>{agent.label}</h3>
+                  <ul className="workspace-provider-models"><li><button type="button" aria-pressed={agent.id === selectedId} disabled={locked} onClick={() => choose(agent)}><span className="workspace-model-name"><strong>{agent.model}</strong></span>{agent.id === selectedId && <CheckIcon size={16} weight="bold" className="workspace-model-check" aria-hidden="true" />}</button></li></ul>
+                </section>)}
+                {disconnectedServices.length > 0 && <section className="workspace-model-group workspace-services-group">
+                  <h3>Not connected</h3>
+                  <ul className="workspace-model-list">{disconnectedServices.map(agent => <li key={agent.id}><button type="button" disabled={locked} onClick={() => choose(agent)}>
+                    <span className="workspace-model-provider-icon" aria-hidden="true"><ProviderIcon agent={agent} /></span>
+                    <span className="workspace-model-name">{agent.label}</span>
+                    <span className="workspace-model-connect">Connect</span>
+                  </button></li>)}</ul>
+                </section>}
+              </div>
+              <div className="workspace-model-scope"><span>Use this model for</span><div role="group" aria-label="Model scope"><button type="button" aria-pressed={scope === "this"} onClick={() => setScope("this")}>This bot</button><button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All bots</button></div></div>
+              <div className="workspace-model-footer"><button type="button" onClick={() => { setOpen(false); onManageAgents(); }}><PlusIcon size={17} aria-hidden="true" />More providers or use an API key<ArrowRightIcon size={15} aria-hidden="true" /></button></div>
+            </>}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  </div>;
 }
