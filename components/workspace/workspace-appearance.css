@@ -1,0 +1,205 @@
+/* Shared, flat surfaces for the workspace, tools, and portaled dialogs. */
+.workspace-shell {
+  --workspace-ink: light-dark(var(--readcode-ink), #ededee);
+  --workspace-muted: light-dark(var(--readcode-muted), #a9adb4);
+  --workspace-line: light-dark(var(--readcode-line), #34363b);
+  --workspace-frame-line: var(--workspace-line);
+  --workspace-surface: light-dark(var(--readcode-canvas), #191a1c);
+  --workspace-chrome: light-dark(var(--readcode-sidebar), #212224);
+  --workspace-panel: var(--workspace-chrome);
+  --workspace-hover: light-dark(#ebeced, #303236);
+  --workspace-selection: var(--workspace-hover);
+  --workspace-control-edge: var(--workspace-line);
+  --workspace-control-shadow: none;
+  --workspace-focus: light-dark(#606873, #a9b3c1);
+  --app-input-ink: var(--workspace-ink);
+  font: 400 14px/1.5 var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.workspace-shell .workspace-frame { box-shadow: none; }
+.workspace-shell .workspace-bar {
+  z-index: 2;
+  background: var(--workspace-surface);
+  box-shadow: inset 0 -1px 0 var(--workspace-line), 0 3px 10px light-dark(#25282c12, #0005);
+}
+.workspace-shell .workspace-nav { background: var(--workspace-chrome); }
+.workspace-shell .workspace-shortcuts-panel {
+  --guide-ink: var(--workspace-ink);
+  --guide-muted: var(--workspace-muted);
+  --guide-line: var(--workspace-line);
+  --guide-accent: var(--workspace-ink);
+  padding-block: 14px;
+  background: var(--workspace-chrome);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-left: 1px solid var(--workspace-line);
+}
+
+/* Hover changes the fill only; keyboard focus stays visible. */
+.workspace-shell :is(button, summary) {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.workspace-shell :is(input, textarea, select) { box-shadow: none !important; }
+.workspace-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select),
+.workspace-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select):focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.workspace-shell :is(button, summary):hover:not(:disabled) {
+  box-shadow: none !important;
+  border-color: transparent;
+}
+.workspace-shell :is(button, summary, input, textarea, select):focus-visible {
+  outline: 2px solid var(--workspace-focus) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+.workspace-shell .workspace-composer textarea:focus-visible { outline: none !important; }
+.workspace-shell :is(.workspace-icon, .workspace-microphone, .workspace-model-trigger, .workspace-shortcut, .workspace-guide-steps button):hover:not(:disabled) {
+  background: var(--workspace-hover);
+  transform: none;
+}
+.workspace-shell .workspace-sidebar-tools .workspace-round-action { border: 0; background: var(--workspace-hover); }
+.workspace-shell :is(.workspace-nav-project-select, .workspace-user-footer, .workspace-identity-pill) {
+  background: var(--workspace-surface);
+  border-color: var(--workspace-line);
+}
+.workspace-shell :is(.workspace-user-footer, .workspace-nav-project-select):hover:not(:disabled) { transform: none; background: var(--workspace-hover); }
+.workspace-shell :is(.workspace-action, .workspace-profile-save, .workspace-send, .workspace-setup-action) {
+  background-color: light-dark(#303338, #e0e2e5) !important;
+  color: light-dark(#fff, #202226) !important;
+  border: 0;
+}
+.workspace-shell :is(.workspace-action, .workspace-profile-save, .workspace-send, .workspace-setup-action):hover:not(:disabled) {
+  background-color: light-dark(#45494f, #f1f2f3) !important;
+  transform: none;
+}
+.workspace-shell .workspace-send:disabled { background-color: var(--workspace-hover) !important; color: var(--workspace-muted) !important; }
+.workspace-shell :is(.workspace-quiet, .workspace-agent-model-choices button, .workspace-profile-options button, .workspace-repo-tabs button[aria-pressed="true"]) {
+  background: var(--workspace-hover);
+  color: var(--workspace-ink);
+}
+
+/* A single dialog background, with readable labels and restrained field edges. */
+.workspace-shell :is(.workspace-source-popup, .workspace-model-popup, .workspace-repo-slot, .workspace-agent-provider-popup, .workspace-project-menu) {
+  background: var(--workspace-panel);
+  color: var(--workspace-ink);
+  border-color: var(--workspace-line);
+}
+.workspace-shell .workspace-profile-popup { border-radius: 16px; }
+.workspace-shell .workspace-actions-popup,
+.workspace-shell .workspace-actions-popup :is(.workspace-source-top, .workspace-actions-body, .workspace-action-suggestion, .workspace-action-review),
+.workspace-shell .workspace-actions-popup .workspace-action-options button {
+  background: var(--workspace-surface);
+}
+.workspace-shell .workspace-actions-popup .workspace-action-options button {
+  border: 1px solid var(--workspace-line);
+}
+.workspace-shell .workspace-actions-popup .workspace-action-options button:hover:not(:disabled) {
+  background: var(--workspace-hover);
+  border-color: var(--workspace-line);
+}
+.workspace-shell .workspace-actions-popup .workspace-action-suggestion {
+  border: 0;
+  box-shadow: none;
+}
+.workspace-shell .workspace-actions-popup .workspace-action-suggestion input {
+  background: var(--workspace-surface);
+}
+.workspace-shell .workspace-source-top,
+.workspace-shell .workspace-profile-dialog-body,
+.workspace-shell .workspace-profile-dialog-body .workspace-profile {
+  background: var(--workspace-panel);
+  box-shadow: none;
+}
+.workspace-shell .workspace-profile-popup .workspace-source-top { min-height: 64px; border-bottom: 1px solid var(--workspace-line); }
+.workspace-shell .workspace-profile-popup .workspace-source-top h2 { font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
+.workspace-shell .workspace-profile-dialog-body .workspace-profile { gap: 12px; padding: 24px; }
+.workspace-shell .workspace-profile-dialog-body .workspace-profile:first-child { border-color: var(--workspace-line); }
+.workspace-shell .workspace-profile :is(label, .workspace-profile-label) { font-size: 13px; font-weight: 550; line-height: 1.5; }
+.workspace-shell .workspace-profile :is(small, p) { font-size: 13px; line-height: 1.6; color: var(--workspace-muted); }
+.workspace-shell .workspace-profile .workspace-profile-error { color: var(--workspace-danger); }
+.workspace-shell .workspace-profile :is(h3, .workspace-profile-heading strong) { font-size: 16px; font-weight: 600; }
+.workspace-shell .workspace-profile :is(input, select),
+.workspace-shell .workspace-agent-provider-trigger {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 9px;
+  background: var(--workspace-surface);
+  box-shadow: none;
+  font: 400 15px/1.5 var(--font-geist), sans-serif;
+}
+.workspace-shell .workspace-agent-provider-trigger:hover { background: var(--workspace-hover); transform: none; }
+.workspace-shell .workspace-profile-options { gap: 8px; }
+.workspace-shell .workspace-profile-options button { width: 36px; height: 36px; border: 0; }
+.workspace-shell .workspace-profile-options button[aria-pressed="true"] { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+.workspace-shell .workspace-profile-save { min-height: 44px; border-radius: 9px; font-size: 14px; font-weight: 550; }
+.workspace-shell .workspace-agent-model-choices button { font-size: 12px; padding: 6px 10px; }
+
+/* Keep the composer compact and leave consistent room around the welcome text. */
+.workspace-shell .workspace-composer-box { padding: 16px 16px 12px; background: var(--workspace-panel); border-color: var(--workspace-line); box-shadow: none; }
+.workspace-shell .workspace-composer-box:focus-within { box-shadow: none; border-color: var(--workspace-focus); }
+.workspace-shell .workspace-composer textarea { min-height: 58px; padding: 0 2px 8px; font-size: 15px; line-height: 1.6; }
+.workspace-shell .workspace-composer-tools { padding-top: 6px; }
+.workspace-shell .workspace-composer-tools :is(.workspace-attach, .workspace-microphone):not([aria-pressed="true"]) {
+  color: light-dark(#62666d, #b7bbc2);
+}
+.workspace-shell .workspace-welcome { margin-bottom: 24px; }
+.workspace-shell .workspace-welcome h1 { font-family: var(--font-geist), sans-serif; font-size: clamp(27px, 2.7vw, 36px); font-weight: 500; line-height: 1.22; letter-spacing: -.04em; }
+.workspace-shell .workspace-welcome p { margin-top: 10px; font-size: 14px; line-height: 1.5; }
+.workspace-shell .workspace-model-trigger { font-size: 13px; font-weight: 500; }
+
+/* Put the conversation scrollbar against the right rail and let it span the chat. */
+@media (min-width: 901px) {
+  .workspace-shell .workspace-layout:has(.workspace-shortcuts-panel[data-active="false"]:not([hidden])) {
+    column-gap: 0;
+    padding-right: 0;
+  }
+}
+.workspace-shell .workspace-chat:not([data-empty="true"]) .workspace-messages {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow-y: scroll;
+  padding-top: 76px;
+  padding-bottom: max(180px, 30dvh);
+  mask-image: none;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: light-dark(#969ba2, #81868d) light-dark(#e5e7e9, #303238);
+}
+.workspace-shell .workspace-chat:not([data-empty="true"]) .workspace-messages::-webkit-scrollbar { width: 9px; }
+.workspace-shell .workspace-chat:not([data-empty="true"]) .workspace-messages::-webkit-scrollbar-track { background: light-dark(#e5e7e9, #303238); }
+.workspace-shell .workspace-chat:not([data-empty="true"]) .workspace-messages::-webkit-scrollbar-thumb { border-radius: 999px; background: light-dark(#969ba2, #81868d); }
+.workspace-shell .workspace-chat:not([data-empty="true"]) .workspace-composer {
+  position: absolute;
+  z-index: 1;
+  bottom: 20px;
+  left: 50%;
+  margin-top: 0;
+  transform: translateX(-50%);
+}
+
+/* Compact rail: no invisible headings or oversized gaps between tools. */
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-toolbar { height: 52px; min-height: 52px; max-height: 52px; margin-bottom: 12px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 70px; min-height: 70px; max-height: 70px; gap: 8px; margin-bottom: 4px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-section-heading, .workspace-shortcuts-section-heading) { display: none; }
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-content { margin-block: 0; }
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview,
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 16px; }
+.workspace-shell .workspace-shortcuts-panel :is(.workspace-guide-steps, .workspace-shortcuts-list) { gap: 2px; }
+.workspace-shell .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-shortcut) { height: 40px; min-height: 40px; border-radius: 9px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-steps, .workspace-shortcuts-list) { gap: 4px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-steps button, .workspace-shortcut) { height: 44px; min-height: 44px; }
+.workspace-shell .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-shortcut):hover:not(:disabled) { background: var(--workspace-hover); transform: none; }
+.workspace-shell .workspace-shortcuts-panel .workspace-guide-section-heading { margin: 8px 9px; }
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-section-heading { margin-bottom: 8px; }
+@media (max-width: 700px) {
+  .workspace-shell .workspace-profile-dialog-body .workspace-profile { padding: 20px; }
+  .workspace-shell .workspace-profile-popup .workspace-source-top { padding-inline: 20px; }
+}

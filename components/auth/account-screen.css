@@ -1,10 +1,10 @@
 .account-page {
-  --color-1: #131316;
+  --color-1: var(--readcode-ink);
   --color-2: #5D5D68;
-  --color-3: #4B4B55;
-  --color-4: #FFFFFF;
+  --color-3: var(--readcode-muted);
+  --color-4: var(--readcode-canvas);
   --color-5: #212121;
-  --color-6: #EFEFED;
+  --color-6: var(--readcode-sidebar);
   --color-7: #3CD0FD;
   --color-8: #000000;
   --color-9: #4285F4;

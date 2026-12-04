@@ -821,13 +821,30 @@
   .workspace-composer, .workspace-welcome { width: 100%; }
 }
 
+/* Thread navigation and project context use the existing workspace surfaces. */
+.workspace-nav-heading { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 8px 0 13px; }
+.workspace-nav-heading strong { font-size: 14px; font-weight: 600; }
+.workspace-nav-history { display: flex; gap: 2px; }
+.workspace-nav-history .workspace-icon { width: 27px; height: 27px; }
+.workspace-nav-history .workspace-icon:disabled { opacity: .35; }
+.workspace-breadcrumb { display: flex; min-width: 0; align-items: center; gap: 10px; color: var(--workspace-muted); font-size: 13px; }
+.workspace-breadcrumb span:first-child, .workspace-breadcrumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-breadcrumb strong { color: var(--workspace-ink); font-weight: 550; }
+.workspace-welcome p { margin: 7px 0 0; color: var(--workspace-muted); font-size: 14px; }
+@media (max-width: 700px) { .workspace-breadcrumb { gap: 6px; } .workspace-breadcrumb span:first-child { max-width: 90px; } }
+
+.workspace-shell :is(.workspace-nav-history .workspace-icon, .workspace-sidebar-tools .workspace-round-action, .workspace-nav-project-select, .workspace-composer-tools .workspace-attach, .workspace-composer-tools .workspace-microphone, .workspace-model-trigger) {
+  color: light-dark(#383a40, #d2d2d7);
+}
+.workspace-shell .workspace-sidebar-tools .workspace-round-action svg { width: 18px; height: 18px; color: inherit; }
+.workspace-shell .workspace-user-footer-arrow { color: light-dark(#46484e, #d2d2d7); }
+
 /* Shared workspace controls: soft shadow edges, gradients, and a visible focus ring. */
 .workspace-shell {
   --workspace-control-edge: light-dark(#dedee2, #45454b);
   --workspace-control-edge-hover: light-dark(#bfc0c6, #707078);
   --workspace-control-shadow: 0 3px 8px light-dark(#17171c12, #0007);
 }
-.workspace-shell :is(button, input, textarea, select) { border: 0 !important; }
 .workspace-shell :is(.workspace-stack, .workspace-inline, .workspace-profile) :is(input:not([type="file"]), select, textarea):not(.workspace-editor) {
   border: 0;
   background-color: var(--workspace-surface);

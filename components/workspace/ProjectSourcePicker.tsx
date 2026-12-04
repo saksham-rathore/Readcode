@@ -110,7 +110,7 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
 
   return (
       <Dialog.Root open={open} onOpenChange={changeOpen}>
-        <Dialog.Trigger className="workspace-icon workspace-round-action" aria-label="Add project" title="Add project" disabled={disabled}><PlusIcon size={19} /></Dialog.Trigger>
+        <Dialog.Trigger className="workspace-icon workspace-round-action" aria-label="Add project" title="Add project" disabled={disabled}><PlusIcon size={18} weight="bold" /></Dialog.Trigger>
         <Dialog.Portal container={portal}>
           <Dialog.Backdrop className="workspace-source-backdrop workspace-project-source-backdrop" />
           <Dialog.Popup className="workspace-source-popup workspace-project-source-popup">

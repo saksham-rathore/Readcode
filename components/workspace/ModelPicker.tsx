@@ -92,7 +92,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   return <div className="workspace-model-control" ref={portalContainer}>
     <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); } }}>
       <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
-        <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} />
+        <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} weight="bold" />
       </Popover.Trigger>
       <Popover.Portal container={portalContainer}>
         <Popover.Positioner className="workspace-model-positioner" side="top" align="end" sideOffset={9} collisionPadding={12}>

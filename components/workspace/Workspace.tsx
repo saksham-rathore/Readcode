@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -18,6 +18,7 @@ import WorkspacePullRequests from "./WorkspacePullRequests";
 import WorkspaceSideChat from "./WorkspaceSideChat";
 import WorkspaceTerminal from "./WorkspaceTerminal";
 import "./workspace.css";
+import "./workspace-appearance.css";
 
 const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
@@ -90,9 +91,9 @@ function ProjectSwitcher({ projects, projectId, disabled, onChange }: { projects
       if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); }
       if (event.key === "Escape" && open) { event.preventDefault(); setOpen(false); }
     }}>
-      <FolderSimpleIcon size={16} aria-hidden="true" />
+      <FolderSimpleIcon size={16} weight="bold" aria-hidden="true" />
       <span className="workspace-project-name">{selected?.name ?? "Workspace"}</span>
-      <CaretDownIcon className="workspace-project-chevron" size={14} aria-hidden="true" />
+      <CaretDownIcon className="workspace-project-chevron" size={14} weight="bold" aria-hidden="true" />
     </button>
     <div id="workspace-project-menu" className="workspace-project-menu" role="menu" aria-label="Projects" aria-hidden={!open}>
       {projects.map((item, index) => <button key={item.id} ref={element => { options.current[index] = element; }} type="button" role="menuitemradio" aria-checked={item.id === projectId} tabIndex={-1} onClick={() => { onChange(item.id); closeAndFocus(); }} onKeyDown={event => {
@@ -148,6 +149,9 @@ export default function Workspace() {
   const [showProfile, setShowProfile] = useState(false);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
   const [showTerminal, setShowTerminal] = useState(false);
+  const [navigation, setNavigation] = useState<Array<{ projectId: string; threadId: string }>>([]);
+  const [navigationIndex, setNavigationIndex] = useState(-1);
+  const navigating = useRef(false);
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
   const desktop = useReadcodeDesktop();
   const messages = useRef<HTMLDivElement>(null);
@@ -171,6 +175,24 @@ export default function Workspace() {
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
+  useEffect(() => {
+    if (!projectId) return;
+    if (navigating.current) { navigating.current = false; return; }
+    const current = navigation[navigationIndex];
+    if (current?.projectId === projectId && current.threadId === threadId) return;
+    setNavigation(items => [...items.slice(0, navigationIndex + 1), { projectId, threadId }]);
+    setNavigationIndex(navigationIndex + 1);
+  }, [projectId, threadId, navigation, navigationIndex]);
+  function navigateHistory(offset: number) {
+    const next = navigationIndex + offset;
+    const destination = navigation[next];
+    if (!destination) return;
+    navigating.current = true;
+    setNavigationIndex(next);
+    setProjectId(destination.projectId);
+    setThreadId(destination.threadId);
+    setShowNav(false);
+  }
   useEffect(() => { if (searchOpen) threadSearch.current?.focus(); }, [searchOpen]);
   useEffect(() => {
     if (!threadPending) return;
@@ -537,16 +559,23 @@ export default function Workspace() {
   return (
     <main className="workspace-shell" data-theme={browserTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
+        <div className="workspace-nav-heading">
+          <strong>Readcode</strong>
+          <div className="workspace-nav-history">
+            <button type="button" className="workspace-icon" aria-label="Previous thread" title="Previous thread" disabled={navigationIndex <= 0} onClick={() => navigateHistory(-1)}><ArrowLeftIcon size={17} weight="bold" /></button>
+            <button type="button" className="workspace-icon" aria-label="Next thread" title="Next thread" disabled={navigationIndex >= navigation.length - 1} onClick={() => navigateHistory(1)}><ArrowRightIcon size={17} weight="bold" /></button>
+          </div>
+        </div>
         <ProjectSwitcher projects={projects} projectId={projectId} disabled={creatingThread} onChange={id => {
             setProjectId(id);
             setThreadId("");
             setNotice("");
           }} />
         <div className="workspace-sidebar-tools" data-search-open={searchOpen}>
-          <button type="button" className="workspace-icon workspace-round-action" aria-label={searchOpen ? "Close thread search" : "Search threads"} title={searchOpen ? "Close search" : "Search threads"} aria-expanded={searchOpen} onClick={() => { if (searchOpen) setSearch(""); setSearchOpen(value => !value); }}><MagnifyingGlassIcon size={18} /></button>
+          <button type="button" className="workspace-icon workspace-round-action" aria-label={searchOpen ? "Close thread search" : "Search threads"} title={searchOpen ? "Close search" : "Search threads"} aria-expanded={searchOpen} onClick={() => { if (searchOpen) setSearch(""); setSearchOpen(value => !value); }}><MagnifyingGlassIcon size={18} weight="bold" /></button>
           <input ref={threadSearch} className="workspace-search-input" type="search" aria-label="Search threads" placeholder="Search threads" value={search} disabled={!searchOpen} tabIndex={searchOpen ? 0 : -1} onChange={event => setSearch(event.target.value)} />
           <ProjectSourcePicker open={adding} onOpenChange={setAdding} disabled={loading || creatingThread} portal={shell} onCreated={addProject} />
-          <button className="workspace-icon workspace-round-action" disabled={!project || creatingThread} aria-label="New thread" title="New thread" onClick={() => { setThreadId(""); setShowNav(false); }}><NotePencilIcon size={19} /></button>
+          <button className="workspace-icon workspace-round-action" disabled={!project || creatingThread} aria-label="New thread" title="New thread" onClick={() => { setThreadId(""); setShowNav(false); }}><NotePencilIcon size={18} weight="bold" /></button>
         </div>
         {loading && <p className="workspace-muted">Loading projects…</p>}
         <div className="workspace-thread-scroll">
@@ -556,14 +585,14 @@ export default function Workspace() {
         <button type="button" className="workspace-user-footer" aria-label="Open your profile and agent setup" onClick={() => { setShowProfile(true); setShowNav(false); }}>
           <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
           <span className="workspace-user-footer-copy"><strong>{account?.display_name || account?.email?.split("@")[0] || "Your account"}</strong><small>Profile and agent setup</small></span>
-          <CaretDownIcon className="workspace-user-footer-arrow" size={14} aria-hidden="true" />
+          <CaretDownIcon className="workspace-user-footer-arrow" size={14} weight="bold" aria-hidden="true" />
         </button>
       </aside>
 
       <div className="workspace-frame">
       <header className="workspace-bar">
         <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
-        <span className="workspace-bar-title">Readcode</span>
+        <div className="workspace-breadcrumb"><span>{project?.name ?? "Readcode"}</span><span aria-hidden="true">/</span><strong>{thread?.title ?? "New thread"}</strong></div>
         <div className="workspace-bar-panels">
           {desktop && <button type="button" className="workspace-icon workspace-notch-toggle" aria-label="Open Notch" title="Open Notch"
             onClick={() => void desktop.openNotch(projectId || undefined, threadId || undefined).then(opened => {
@@ -583,7 +612,8 @@ export default function Workspace() {
           </button>}
           {(!thread || history?.messages.length === 0) && (
             <div className="workspace-welcome">
-              <h1>{project ? `What should we build in ${project.name}?` : "What should we build?"}</h1>
+              <h1>What should we build in Readcode?</h1>
+              <p>{project ? `Working in ${project.name}` : "Start by adding a project"}</p>
               {!project && !loading && <button className="workspace-quiet workspace-add-first" onClick={() => setAdding(true)}>Add a project</button>}
             </div>
           )}
@@ -630,7 +660,7 @@ export default function Workspace() {
               }} />
               <div className="workspace-composer-tools">
                 <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a text file to attach" accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
-                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a text file" title="Attach a text file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} /></button>
+                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a text file" title="Attach a text file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>
                 <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
                   void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message));
                 }} onSelect={(id, scope) => {
@@ -645,7 +675,7 @@ export default function Workspace() {
                   } else setDraftAgent(id);
                 }} />
                 {listening && <span className="workspace-listening" role="status">Listening…</span>}
-                <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Stop listening" : "Speak your message"} disabled={!project || creatingThread || Boolean(pending[threadId])} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} />}</button>
+                <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Stop listening" : "Speak your message"} disabled={!project || creatingThread || Boolean(pending[threadId])} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} weight="bold" />}</button>
                 <button className="workspace-send" aria-label="Send message" title="Send message" disabled={!canSend}><ArrowUpIcon size={17} weight="bold" /></button>
               </div>
             </div>
