@@ -1,5 +1,4 @@
 import Image from "next/image";
-import pookieLogo from "../../public/landing/pookie-logo-clean.png";
 
 export interface ReadcodeLogoProps {
   width?: number;
@@ -23,7 +22,7 @@ export function ReadcodeLogo({ width = 42, height = 42 }: ReadcodeLogoProps) {
       }}
     >
       <Image
-        src={pookieLogo}
+        src="/landing/readcode-bunny.svg"
         alt=""
         width={96}
         height={96}

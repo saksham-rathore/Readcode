@@ -73,13 +73,13 @@ export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; 
 
   return <section className="workspace-guide-usage" aria-label="Model usage limits">
     <div className="workspace-guide-usage-heading"><strong>Model</strong><button type="button" onClick={onChangeModel} aria-label={`Change model, current model ${agent?.model ?? "none"}`}><span className="workspace-guide-usage-icon"><ModelIcon agent={agent} /></span><span title={agent?.model ?? "Choose a model"}>{agent?.model ?? "Choose a model"}</span><CaretDownIcon size={12} aria-hidden="true" /></button></div>
-    <div className="workspace-guide-usage-title"><strong>Readcode usage</strong><span>Selected model</span></div>
+    <div className="workspace-guide-usage-title"><strong>Usage at a glance</strong><span>Selected model</span></div>
     {error && <p role="status">Usage unavailable: {error}</p>}
     {!error && usage === null && <p role="status">Loading usage…</p>}
     {!error && usage && <>
       <div className="workspace-guide-usage-stats">
         <div><span>Tokens</span><strong>{tokenText}</strong></div>
-        <div><span>Estimated cost</span><strong>{cost === null ? "Unavailable" : dollars(cost)}</strong></div>
+        <div><span>Estimated cost</span><strong>{cost === null ? "—" : dollars(cost)}</strong></div>
       </div>
       <p className="workspace-guide-usage-detail">{requests === 0 ? "No recorded requests yet" : completeTokens ? `${number.format(input)} input · ${number.format(output)} output` : "Some requests did not return token counts"}{standardEstimate ? " · Standard-rate estimate" : ""}</p>
       <div className="workspace-guide-usage-title workspace-guide-usage-limits"><strong>Workspace limits</strong></div>

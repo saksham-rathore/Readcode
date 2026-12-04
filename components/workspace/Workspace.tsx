@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -11,7 +11,6 @@ import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
 import ProjectSourcePicker from "./ProjectSourcePicker";
 import ProfileDialog from "./ProfileDialog";
-import SidebarUsage from "./SidebarUsage";
 import ShortcutGuide, { type ShortcutKey } from "./ShortcutGuide";
 import WorkspaceActions from "./WorkspaceActions";
 import WorkspacePreview from "./WorkspacePreview";
@@ -145,7 +144,7 @@ export default function Workspace() {
   const [repoPreference, setRepoPreference] = useState<boolean>();
   const [repoTab, setRepoTab] = useState<RepositoryTab>("files");
   const [repoRefresh, setRepoRefresh] = useState(0);
-  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(true);
   const [showProfile, setShowProfile] = useState(false);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
   const [showTerminal, setShowTerminal] = useState(false);
@@ -565,8 +564,6 @@ export default function Workspace() {
       <header className="workspace-bar">
         <button className="workspace-icon workspace-nav-toggle" aria-label="Toggle threads" aria-expanded={showNav} onClick={() => setShowNav(value => !value)}><SidebarSimpleIcon size={18} /></button>
         <span className="workspace-bar-title">Readcode</span>
-        {project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId}
-          portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} />}
         <div className="workspace-bar-panels">
           {desktop && <button type="button" className="workspace-icon workspace-notch-toggle" aria-label="Open Notch" title="Open Notch"
             onClick={() => void desktop.openNotch(projectId || undefined, threadId || undefined).then(opened => {
@@ -574,7 +571,6 @@ export default function Workspace() {
             }).catch(() => setNotice("Could not open Universal Notch."))}>
             <PictureInPictureIcon size={17} /><span>Open Notch</span>
           </button>}
-          {project && <button className="workspace-icon workspace-repo-toggle" aria-label="Toggle repository panel" title="Repository tools" aria-expanded={showRepo} onClick={() => setRepositoryOpen(!showRepo)}><GitBranchIcon size={17} /></button>}
         </div>
       </header>
 
@@ -665,19 +661,19 @@ export default function Workspace() {
             }
           }} />
         </div>}
-        <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)} onOpenNotch={() => {
+        <ShortcutGuide open={showShortcuts} active={activeSurface} onClose={closeShortcuts} onBack={() => setActiveSurface(null)} onSelect={selectSurface} hasProject={Boolean(project)} onOpenRepository={() => setRepositoryOpen(true)} actions={project && <WorkspaceActions key={thread?.id ?? project.id} project={project} threadId={threadId} portal={shell} agentId={agentId} modelAvailable={Boolean(modelAvailable)} onAttach={addToDraft} sidebar />} onOpenNotch={() => {
           if (!desktop) { setNotice(notchDesktopNotice); return; }
           void desktop.openNotch(projectId || undefined, threadId || undefined).then(opened => {
             if (!opened) setNotice("Universal Notch is still starting. Try again in a moment.");
           }).catch(() => setNotice("Could not open Universal Notch."));
-        }} overview={project && <div className="workspace-guide" aria-label="Workspace workflow">
-          <SidebarUsage agent={agents?.find(item => item.id === agentId)} onChangeModel={() => { setShowShortcuts(false); setModelPickerRequest(value => value + 1); }} />
+        }} overview={<div className="workspace-guide" aria-label="Workspace navigation">
+          <div className="workspace-guide-section-heading"><span>Workspace</span></div>
           <div className="workspace-guide-steps" role="group" aria-label="Workspace steps">
-            <button type="button" onClick={() => setAdding(true)}><span className="workspace-guide-step-icon"><FolderSimpleIcon size={17} aria-hidden="true" /></span><span><strong>Project</strong><small>Import a folder or connect a repository</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
-            <button type="button" onClick={() => { setThreadId(""); setShowNav(false); }}><span className="workspace-guide-step-icon"><NotePencilIcon size={17} aria-hidden="true" /></span><span><strong>Thread</strong><small>Ask your model on a task branch</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
-            <button type="button" disabled={!thread} onClick={() => selectSurface("F")}><span className="workspace-guide-step-icon"><FilesIcon size={17} aria-hidden="true" /></span><span><strong>Files</strong><small>Open the worktree and edit code</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
-            <button type="button" disabled={!thread} onClick={() => selectSurface("D")}><span className="workspace-guide-step-icon"><GitBranchIcon size={17} aria-hidden="true" /></span><span><strong>Changes</strong><small>Inspect the diff before keeping it</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
-            <button type="button" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); setShowShortcuts(false); }}><span className="workspace-guide-step-icon"><CheckCircleIcon size={17} aria-hidden="true" /></span><span><strong>Checkpoints</strong><small>Save a version you can return to</small></span><ArrowRightIcon size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label="Project" title="Project" onClick={() => setAdding(true)}><span className="workspace-guide-step-icon"><FolderSimpleIcon size={20} aria-hidden="true" /></span><strong>Project</strong></button>
+            <button type="button" aria-label="Thread" title="Thread" onClick={() => { setThreadId(""); setShowNav(false); }}><span className="workspace-guide-step-icon"><NotePencilIcon size={20} aria-hidden="true" /></span><strong>Thread</strong></button>
+            <button type="button" aria-label="Files" title="Files" disabled={!thread} onClick={() => selectSurface("F")}><span className="workspace-guide-step-icon"><FilesIcon size={20} aria-hidden="true" /></span><strong>Files</strong></button>
+            <button type="button" aria-label="Changes" title="Changes" disabled={!thread} onClick={() => selectSurface("D")}><span className="workspace-guide-step-icon"><GitBranchIcon size={20} aria-hidden="true" /></span><strong>Changes</strong></button>
+            <button type="button" aria-label="Checkpoints" title="Checkpoints" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); setShowShortcuts(false); }}><span className="workspace-guide-step-icon"><CheckCircleIcon size={20} aria-hidden="true" /></span><strong>Checkpoints</strong></button>
           </div>
         </div>}>
           {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (

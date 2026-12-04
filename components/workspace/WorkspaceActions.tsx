@@ -17,7 +17,7 @@ type Result = { url: string | null; output: string | null };
 type Proposal = { action: Action; approval_id: string };
 
 export default function WorkspaceActions({
-  project, threadId, portal, agentId, modelAvailable, onAttach,
+  project, threadId, portal, agentId, modelAvailable, onAttach, sidebar = false,
 }: {
   project: Project;
   threadId: string;
@@ -25,6 +25,7 @@ export default function WorkspaceActions({
   agentId: string;
   modelAvailable: boolean;
   onAttach: (text: string) => boolean;
+  sidebar?: boolean;
 }) {
   const [request, setRequest] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -97,8 +98,8 @@ export default function WorkspaceActions({
 
   return (
     <Dialog.Root>
-      <Dialog.Trigger className="workspace-icon workspace-actions-toggle" title="Workspace actions" aria-label="Workspace actions">
-        <LightningIcon size={17} />
+      <Dialog.Trigger className={sidebar ? "workspace-shortcut workspace-actions-sidebar-trigger" : "workspace-icon workspace-actions-toggle"} title="Workspace actions" aria-label="Workspace actions">
+        <LightningIcon size={sidebar ? 20 : 17} aria-hidden="true" />{sidebar && <span>Workspace actions</span>}
       </Dialog.Trigger>
       <Dialog.Portal container={portal}>
         <Dialog.Backdrop className="workspace-source-backdrop" />

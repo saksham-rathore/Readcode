@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftIcon, CaretDownIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitBranchIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon } from "@phosphor-icons/react";
+import gsap from "gsap";
 import Image from "next/image";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
+import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
 import type { Agent } from "./api";
 
 const avatars: { value: string; shape: AgentShape; label: string }[] = [
@@ -144,31 +146,73 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
     <label>Model ID<input required maxLength={120} value={model} placeholder={`For example, ${agentProviders[provider].example}`} onChange={event => setModel(event.target.value)} /></label>
     {provider === "anthropic" && <div className="workspace-agent-model-choices" role="group" aria-label="Claude models"><button type="button" aria-pressed={model === "claude-sonnet-5-5"} onClick={() => setModel("claude-sonnet-5-5")}>Sonnet 5.5</button><button type="button" aria-pressed={model === "claude-haiku-5-5"} onClick={() => setModel("claude-haiku-5-5")}>Haiku 5.5</button></div>}
     <label>API key<input required type="password" maxLength={2048} autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} /></label>
-    <small>Use a key from the selected provider's API console. Your key is encrypted when saved and is never shown again.</small>
+    <small>Use a key from the selected provider&apos;s API console. Your key is encrypted when saved and is never shown again.</small>
     <button className="workspace-profile-save" disabled={saving}>{saving ? "Saving…" : "Save agent"}</button>
     {message && <small role="status">{message}</small>}
   </form>;
 }
 
-export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenNotch, active, hasProject, overview, children }: {
+export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenNotch, onOpenRepository, actions, active, hasProject, overview, children }: {
   open: boolean;
   active: ShortcutKey | null;
   onClose: () => void;
   onSelect: (key: ShortcutKey) => void;
   onBack: () => void;
   onOpenNotch: () => void;
+  onOpenRepository: () => void;
+  actions?: ReactNode;
   hasProject: boolean;
   overview?: ReactNode;
   children: ReactNode;
 }) {
   const title = shortcuts.find(shortcut => shortcut.key === active)?.title ?? "Workspace shortcuts";
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const wasExpanded = useRef(false);
+  const [expanded, setExpanded] = useState(false);
+  const [pinned, setPinned] = useState(false);
   useEffect(() => {
-    if (open) heading.current?.focus({ preventScroll: true });
+    if (open && active) heading.current?.focus({ preventScroll: true });
+  }, [open, active]);
+  useEffect(() => {
+    if (!open) { setExpanded(false); setPinned(false); }
+    else if (active) setExpanded(true);
   }, [open, active]);
 
+  const showExpanded = Boolean(active) || expanded || pinned;
+
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node || !open) return;
+    const labels = node.querySelectorAll(".workspace-shortcuts-brand strong, .workspace-guide-section-heading, .workspace-guide-steps strong, .workspace-shortcuts-section-heading, .workspace-shortcut span");
+    gsap.killTweensOf(node);
+    gsap.killTweensOf(labels);
+    if (active) {
+      gsap.set(node, { clearProps: "width,paddingLeft,paddingRight" });
+      wasExpanded.current = true;
+      return;
+    }
+    const width = showExpanded ? Math.min(320, window.innerWidth - 18) : 68;
+    const padding = showExpanded ? 18 : 11;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || wasExpanded.current === showExpanded) {
+      gsap.set(node, { width, paddingLeft: padding, paddingRight: padding });
+      gsap.set(labels, { autoAlpha: showExpanded ? 1 : 0 });
+    } else {
+      gsap.to(node, { width, paddingLeft: padding, paddingRight: padding, duration: 0.46, ease: "power3.inOut", overwrite: true });
+      gsap.to(labels, { autoAlpha: showExpanded ? 1 : 0, duration: 0.46, ease: "power3.inOut", overwrite: true });
+    }
+    wasExpanded.current = showExpanded;
+  }, [open, active, showExpanded]);
+
+  useEffect(() => {
+    if (!open || active) return;
+    const resize = () => gsap.set(panel.current, { width: showExpanded ? Math.min(320, window.innerWidth - 18) : 68 });
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [open, active, showExpanded]);
+
   return (
-    <aside className="workspace-shortcuts-panel" id="workspace-shortcuts" hidden={!open} aria-labelledby="workspace-shortcuts-title" data-active={Boolean(active)} onKeyDown={event => {
+    <aside ref={panel} className="workspace-shortcuts-panel" id="workspace-shortcuts" hidden={!open} aria-label="Workspace shortcuts" data-active={Boolean(active)} data-expanded={showExpanded} onPointerEnter={event => { if (event.pointerType === "mouse") setExpanded(true); }} onPointerLeave={event => { if (event.pointerType === "mouse" && !pinned && !active) setExpanded(false); }} onFocusCapture={() => setExpanded(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget) && !pinned && !active) setExpanded(false); }} onKeyDown={event => {
       if (event.key === "Escape") {
         if (active) onBack();
         else onClose();
@@ -183,20 +227,22 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
       <div className="workspace-shortcuts-toolbar">
         {active
           ? <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>
-          : <button type="button" className="workspace-shortcuts-notch" onClick={onOpenNotch} title="Open Universal Notch"><PictureInPictureIcon size={16} aria-hidden="true" /><span>Open Notch</span></button>}
-        <button type="button" className="workspace-icon workspace-shortcuts-close" aria-label="Close shortcuts" onClick={onClose}><XIcon size={17} /></button>
+          : <><span className="workspace-shortcuts-brand"><ReadcodeLogo width={36} height={36} /><strong>readcode</strong></span><button type="button" className="workspace-shortcuts-expand" aria-label={showExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showExpanded} title={showExpanded ? "Collapse sidebar" : "Expand sidebar"} onClick={() => { setPinned(!showExpanded); setExpanded(!showExpanded); }}>{showExpanded ? <CaretLeftIcon size={16} /> : <CaretRightIcon size={16} />}</button></>}
       </div>
       <div className="workspace-shortcuts-content">
         {overview && !active && <div className="workspace-shortcuts-overview">{overview}</div>}
-        <h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{title}</h2>
+        <div className="workspace-shortcuts-section-heading"><h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{active ? title : "Tools"}</h2></div>
         {active ? children : <ul className="workspace-shortcuts-list" role="list">
-          {shortcuts.map(({ key, title, icon: Icon }) => (
+          {actions && <li>{actions}</li>}
+          <li><button type="button" className="workspace-shortcut" aria-label="Repository tools" title="Repository tools" disabled={!hasProject} onClick={onOpenRepository}><GitBranchIcon size={20} aria-hidden="true" /><span>Repository tools</span></button></li>
+          {shortcuts.filter(({ key }) => key !== "F" && key !== "D").map(({ key, title, icon: Icon }) => (
             <li key={key}>
-              <button type="button" className="workspace-shortcut" disabled={!hasProject && (key === "F" || key === "D")} onClick={() => onSelect(key)}>
-                <Icon size={17} aria-hidden="true" /><span>{title}</span><kbd>{key}</kbd>
+              <button type="button" className="workspace-shortcut" aria-label={title} title={title} disabled={!hasProject && (key === "F" || key === "D")} onClick={() => onSelect(key)}>
+                <Icon size={20} aria-hidden="true" /><span>{title}</span>
               </button>
             </li>
           ))}
+          <li><button type="button" className="workspace-shortcut" aria-label="Universal Notch" title="Universal Notch" onClick={onOpenNotch}><PictureInPictureIcon size={20} aria-hidden="true" /><span>Universal Notch</span></button></li>
         </ul>}
       </div>
     </aside>

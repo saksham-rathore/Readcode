@@ -1,12 +1,12 @@
 .workspace-shell {
   --workspace-ink: light-dark(#212121, #f2f2f2);
   --workspace-muted: light-dark(#4B4B55, #b8b8c0);
-  --workspace-line: light-dark(#e9e8ed, #282828);
-  --workspace-panel: light-dark(#f8f8fa, #111);
-  --workspace-hover: light-dark(#f0eff4, #202020);
-  --workspace-surface: light-dark(#fff, #000);
-  --workspace-chrome: light-dark(#F5F5F3, #080808);
-  --workspace-frame-line: light-dark(#e4e1e9, #383838);
+  --workspace-line: light-dark(#e1e1e1, #282828);
+  --workspace-panel: light-dark(#f6f6f6, #111);
+  --workspace-hover: light-dark(#ededed, #202020);
+  --workspace-surface: light-dark(#f6f6f6, #000);
+  --workspace-chrome: light-dark(#f6f6f6, #080808);
+  --workspace-frame-line: light-dark(#dedede, #383838);
   --workspace-shadow: light-dark(#29334c14, #0005);
   --workspace-focus: light-dark(#6151a5, #b8a9ff);
   --workspace-selection: light-dark(#eae5f9, #252525);
@@ -909,6 +909,157 @@
 }
 .workspace-shell :is(.workspace-project-source-search input, .workspace-model-search input, .workspace-composer textarea):focus-visible { box-shadow: none !important; }
 
+/* Workspace guide: quiet navigation, clear hierarchy, and a single accent rail. */
+.workspace-shortcuts-panel {
+  --guide-accent: light-dark(#546b56, #a7bea8);
+  --guide-ink: light-dark(#263329, #e5eee4);
+  --guide-muted: light-dark(#717d72, #a4afa5);
+  --guide-line: light-dark(#e5e9e3, #363f38);
+  padding: 20px 20px 28px;
+  background: light-dark(#f8f9f6, #191e1b);
+  border-inline-start-color: var(--guide-line);
+  color: var(--guide-ink);
+  scrollbar-width: thin;
+}
+.workspace-shortcuts-panel .workspace-shortcuts-toolbar { margin-bottom: 24px; }
+.workspace-shortcuts-panel .workspace-shortcuts-notch {
+  min-height: 33px; padding: 0 11px; border-radius: 8px;
+  background: light-dark(#eef2ec, #29332b); color: var(--guide-ink);
+  box-shadow: none; font-size: 11px; font-weight: 600;
+}
+.workspace-shortcuts-panel .workspace-shortcuts-notch:hover:not(:disabled) { background: light-dark(#e3ebe1, #344137); box-shadow: none; }
+.workspace-shortcuts-panel .workspace-shortcuts-close { color: var(--guide-muted); }
+.workspace-shortcuts-panel .workspace-shortcuts-overview { margin-bottom: 27px; }
+.workspace-shortcuts-panel .workspace-guide { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.workspace-guide-intro { margin: 0 2px 20px; }
+.workspace-guide-intro .workspace-guide-eyebrow,
+.workspace-guide-section-heading,
+.workspace-shortcuts-section-heading > span {
+  color: var(--guide-accent); font-size: 10px; font-weight: 700; letter-spacing: .13em;
+}
+.workspace-shortcuts-panel .workspace-guide-intro h3 { margin: 8px 0 4px; color: var(--guide-ink); font-size: 21px; font-weight: 600; letter-spacing: -.045em; line-height: 1.2; }
+.workspace-guide-intro p { margin: 0; color: var(--guide-muted); font-size: 11px; line-height: 1.45; }
+.workspace-shortcuts-panel .workspace-guide-usage {
+  gap: 0; margin: 0; padding: 15px; border: 1px solid var(--guide-line); border-radius: 14px;
+  background: light-dark(#fff, #222a24); box-shadow: 0 5px 18px light-dark(#26362909, #0002);
+  animation: guide-rise .45s cubic-bezier(.2,.8,.2,1) both;
+}
+.workspace-shortcuts-panel .workspace-guide-usage-heading { align-items: flex-start; }
+.workspace-shortcuts-panel .workspace-guide-usage-heading > strong { color: var(--guide-muted); font-size: 11px; font-weight: 600; }
+.workspace-shortcuts-panel .workspace-guide-usage-heading button {
+  max-width: 72%; min-height: 27px; padding: 3px 7px; border: 0; border-radius: 7px;
+  background: light-dark(#f3f6f1, #313c33); color: var(--guide-ink); box-shadow: none;
+  transition: background .2s ease, transform .2s ease;
+}
+.workspace-shortcuts-panel .workspace-guide-usage-heading button:hover { background: light-dark(#e8efe5, #3c4a3f); transform: translateY(-1px); }
+.workspace-shortcuts-panel .workspace-guide-usage-heading button > span:nth-child(2) { font-size: 10px; }
+.workspace-shortcuts-panel .workspace-guide-usage-title { align-items: baseline; margin-top: 21px; }
+.workspace-shortcuts-panel .workspace-guide-usage-title strong { color: var(--guide-ink); font-size: 12px; }
+.workspace-shortcuts-panel .workspace-guide-usage-title span { color: var(--guide-muted); font-size: 9px; }
+.workspace-shortcuts-panel .workspace-guide-usage-stats { gap: 0; margin-top: 11px; border: 1px solid var(--guide-line); border-radius: 10px; overflow: hidden; }
+.workspace-shortcuts-panel .workspace-guide-usage-stats > div { gap: 3px; padding: 10px 11px; border: 0; border-radius: 0; background: light-dark(#fbfcfa, #1e2620); box-shadow: none; }
+.workspace-shortcuts-panel .workspace-guide-usage-stats > div + div { border-inline-start: 1px solid var(--guide-line); }
+.workspace-shortcuts-panel .workspace-guide-usage-stats span { color: var(--guide-muted); font-size: 9px; }
+.workspace-shortcuts-panel .workspace-guide-usage-stats strong { color: var(--guide-ink); font-size: 18px; font-weight: 600; letter-spacing: -.045em; }
+.workspace-shortcuts-panel .workspace-guide-usage-detail { margin: 8px 0 0 !important; color: var(--guide-muted); font-size: 9px; }
+.workspace-shortcuts-panel .workspace-guide-usage-limits { margin: 17px 0 5px; padding-top: 14px; border-top: 1px solid var(--guide-line); }
+.workspace-shortcuts-panel .workspace-guide-usage-empty { margin-top: 0 !important; color: var(--guide-muted); font-size: 9px; line-height: 1.55; }
+.workspace-shortcuts-panel .workspace-guide-usage-empty a { color: var(--guide-accent); }
+.workspace-guide-section-heading { display: flex; align-items: center; justify-content: space-between; margin: 26px 3px 12px; }
+.workspace-guide-section-heading small { color: var(--guide-muted); font-size: 9px; font-weight: 500; letter-spacing: .05em; }
+.workspace-shortcuts-panel .workspace-guide-steps { position: relative; gap: 2px; margin: 0; }
+.workspace-shortcuts-panel .workspace-guide-steps::before { position: absolute; top: 25px; bottom: 25px; left: 18px; width: 1px; background: var(--guide-line); content: ""; }
+.workspace-shortcuts-panel .workspace-guide-steps button {
+  position: relative; min-height: 57px; grid-template-columns: 36px minmax(0, 1fr) 18px; gap: 10px;
+  padding: 7px 7px 7px 0; border-radius: 10px; background: transparent; box-shadow: none;
+  transition: background .22s ease, transform .28s cubic-bezier(.2,.8,.2,1);
+}
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled),
+.workspace-shortcuts-panel .workspace-guide-steps button:focus-visible { background: light-dark(#edf2eb, #29342c); box-shadow: none; transform: translateX(3px); }
+.workspace-shortcuts-panel .workspace-guide-steps button:disabled { opacity: .48; box-shadow: none; cursor: not-allowed; }
+.workspace-shortcuts-panel .workspace-guide-step-icon {
+  width: 36px; height: 36px; border: 1px solid var(--guide-line); border-radius: 10px;
+  background: light-dark(#fff, #252e27); color: var(--guide-accent); box-shadow: none;
+  transition: background .22s ease, color .22s ease, border-color .22s ease;
+}
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled) .workspace-guide-step-icon { border-color: var(--guide-accent); background: var(--guide-accent); color: light-dark(#fff, #172018); }
+.workspace-shortcuts-panel .workspace-guide-steps strong { color: var(--guide-ink); font-family: inherit; font-size: 12px; font-weight: 600; }
+.workspace-shortcuts-panel .workspace-guide-steps small { color: var(--guide-muted); font-size: 10px; }
+.workspace-shortcuts-panel .workspace-guide-steps button > svg { width: 16px; height: 16px; padding: 0; background: none; color: var(--guide-muted); transition: transform .22s ease; }
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled) > svg { transform: translateX(3px); }
+.workspace-shortcuts-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+.workspace-shortcuts-panel .workspace-shortcuts-content h2 { margin: 0; color: var(--guide-ink); font-size: 13px; font-weight: 600; letter-spacing: -.02em; }
+.workspace-shortcuts-panel .workspace-shortcuts-list { gap: 2px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.workspace-shortcuts-panel .workspace-shortcut { min-height: 37px; padding: 7px 9px; border-radius: 8px; color: var(--guide-ink); font-size: 11px; transition: background .2s ease, transform .25s cubic-bezier(.2,.8,.2,1); }
+.workspace-shortcuts-panel .workspace-shortcut:hover:not(:disabled) { background: light-dark(#edf2eb, #29342c); transform: translateX(3px); }
+.workspace-shortcuts-panel .workspace-shortcut > svg { color: var(--guide-accent); }
+.workspace-shortcuts-panel .workspace-shortcut kbd { min-height: 21px; border: 1px solid var(--guide-line); border-radius: 5px; background: light-dark(#f2f5f0, #2b352d); color: var(--guide-muted); box-shadow: none; font-size: 10px; }
+@keyframes guide-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shortcuts-panel .workspace-guide-usage { animation: none; }
+  .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-guide-step-icon, .workspace-shortcut, .workspace-guide-usage-heading button) { transition: none; }
+  .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-shortcut, .workspace-guide-usage-heading button):hover:not(:disabled) { transform: none; }
+}
+
+/* Compact glass rail that opens on hover, focus, or pin. */
+.workspace-shell .workspace-shortcuts-panel {
+  --guide-accent: light-dark(#68717b, #b9c0c7);
+  --guide-ink: light-dark(#25282c, #f2f3f4);
+  --guide-muted: light-dark(#858b91, #a7adb3);
+  --guide-line: light-dark(#e5e7e9, #474c50);
+  width: 68px; padding: 14px 11px 20px; overflow-x: hidden;
+  background: light-dark(#f7f8f9e8, #25282cde);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  border: 1px solid light-dark(#ffffffcf, #ffffff18);
+  border-radius: 18px 0 0 18px;
+  box-shadow: 0 12px 34px light-dark(#30343b20, #0007), inset 1px 1px 0 light-dark(#fff, #ffffff1a);
+  transition: width .42s cubic-bezier(.2,.8,.2,1), padding .42s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease;
+}
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] { width: min(350px, calc(100vw - 18px)); padding-inline: 18px; box-shadow: 0 20px 52px light-dark(#30343b30, #0009), inset 1px 1px 0 light-dark(#fff, #ffffff1a); }
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] { width: min(520px, calc(100vw - 18px)); }
+.workspace-shortcuts-panel .workspace-shortcuts-toolbar { display: flex; justify-content: flex-start; gap: 6px; min-height: 40px; margin-bottom: 18px; white-space: nowrap; }
+.workspace-shortcuts-brand { display: flex; min-width: 0; align-items: center; gap: 9px; flex: 1; overflow: hidden; }
+.workspace-shortcuts-brand img { width: 34px; height: 34px; flex: none; border-radius: 10px; object-fit: cover; box-shadow: 0 3px 9px #0000001c; }
+.workspace-shortcuts-brand strong { color: var(--guide-ink); font-size: 16px; font-weight: 650; letter-spacing: -.035em; opacity: 0; transition: opacity .18s ease; }
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-brand strong { opacity: 1; transition-delay: .12s; }
+.workspace-shortcuts-expand, .workspace-shortcuts-open-notch { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid light-dark(#ffffffef, #ffffff21); border-radius: 11px; background: light-dark(#ffffffa8, #ffffff10); color: var(--guide-ink); box-shadow: 0 3px 10px light-dark(#32394314, #0004), inset 0 1px 0 light-dark(#fff, #ffffff1c); transition: background .2s ease, box-shadow .2s ease, transform .2s ease; }
+.workspace-shortcuts-expand:hover, .workspace-shortcuts-open-notch:hover { background: light-dark(#fff, #ffffff1d); box-shadow: 0 6px 16px light-dark(#32394324, #0007), inset 0 1px 0 light-dark(#fff, #ffffff2c); transform: translateY(-1px); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { flex-direction: column; align-items: center; gap: 15px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-brand { flex: none; width: 34px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-brand strong { display: none; }
+.workspace-shortcuts-panel .workspace-shortcuts-overview { display: grid; grid-template-rows: 0fr; min-height: 0; margin-bottom: 0; opacity: 0; visibility: hidden; transition: grid-template-rows .4s cubic-bezier(.2,.8,.2,1), margin .4s ease, opacity .24s ease, visibility .4s; }
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-overview { grid-template-rows: 1fr; margin-bottom: 24px; opacity: 1; visibility: visible; }
+.workspace-shortcuts-panel .workspace-shortcuts-overview .workspace-guide { min-height: 0; overflow: hidden; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-section-heading { display: none; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-list { gap: 6px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut { width: 44px; height: 44px; min-height: 44px; grid-template-columns: 20px; place-content: center; justify-items: center; padding: 0; border: 1px solid transparent; border-radius: 12px; background: light-dark(#ffffff91, #ffffff0b); box-shadow: inset 0 1px 0 light-dark(#fff, #ffffff0b); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut:hover:not(:disabled) { border-color: light-dark(#fff, #ffffff27); background: light-dark(#fff, #ffffff1a); box-shadow: 0 7px 16px light-dark(#30343b20, #0005), inset 0 1px 0 light-dark(#fff, #ffffff20); transform: translateY(-2px); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut > svg { width: 20px; height: 20px; color: var(--guide-ink); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut :is(span, kbd) { display: none; }
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcut { min-height: 42px; border: 1px solid transparent; background: light-dark(#ffffff83, #ffffff09); }
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcut:hover:not(:disabled) { border-color: light-dark(#fff, #ffffff22); background: light-dark(#fff, #ffffff18); box-shadow: 0 5px 14px light-dark(#30343b17, #0004), inset 0 1px 0 light-dark(#fff, #ffffff18); }
+.workspace-shortcuts-panel .workspace-guide-usage { background: light-dark(#ffffffb7, #ffffff0b); box-shadow: 0 10px 22px light-dark(#30343b0d, #0003), inset 0 1px 0 light-dark(#fff, #ffffff14); }
+.workspace-shortcuts-panel .workspace-guide-usage-heading button,
+.workspace-shortcuts-panel .workspace-guide-usage-stats > div,
+.workspace-shortcuts-panel .workspace-guide-step-icon,
+.workspace-shortcuts-panel .workspace-shortcut kbd { background: light-dark(#ffffffaa, #ffffff0c); }
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled),
+.workspace-shortcuts-panel .workspace-shortcut:hover:not(:disabled) { background: light-dark(#ffffffa9, #ffffff16); }
+@media (min-width: 901px) {
+  .workspace-frame:has(.workspace-shortcuts-panel[data-active="false"]:not([hidden])) .workspace-bar-title { left: calc(50% - 34px); }
+  .workspace-layout:has(.workspace-shortcuts-panel[data-active="false"]:not([hidden])) { grid-template-columns: minmax(0, 1fr) 68px; column-gap: 10px; }
+  .workspace-layout:has(.workspace-shortcuts-panel[data-active="true"]:not([hidden])) { grid-template-columns: minmax(0, 1fr) min(48%, 520px); }
+  .workspace-shell .workspace-shortcuts-panel[data-active="false"] { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; }
+  .workspace-shell .workspace-shortcuts-panel[data-active="true"] { position: relative; grid-area: 1 / 2; width: auto; border-radius: 18px 0 0 18px; }
+}
+@media (max-width: 900px) { .workspace-shell .workspace-shortcuts-panel { right: 0; z-index: 5; } }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell .workspace-shortcuts-panel,
+  .workspace-shortcuts-panel :is(.workspace-shortcuts-brand strong, .workspace-shortcuts-overview, .workspace-shortcuts-expand, .workspace-shortcuts-open-notch) { transition: none; }
+  .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut:hover:not(:disabled) { transform: none; }
+}
+
 /* T3-style conversation in the workspace theme. */
 .workspace-message[data-role="user"] {
   max-width: min(82%, 680px);
@@ -972,3 +1123,139 @@
 .workspace-shell .workspace-message[data-role="assistant"] .workspace-message-copy:hover { transform: none; background: var(--workspace-hover); box-shadow: none; color: var(--workspace-ink); }
 @keyframes workspace-stream-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .workspace-stream-caret { animation: none; } }
+
+/* Sidebar navigation follows the compact and expanded reference layout. */
+.workspace-shell .workspace-shortcuts-panel {
+  --guide-ink: light-dark(#26282b, #f5f5f5);
+  --guide-muted: light-dark(#8a8e93, #a4a6aa);
+  width: 68px;
+  padding: 20px 11px;
+  border: 0;
+  border-radius: 24px 0 0 24px;
+  background: light-dark(#f6f6f6, #211f1edb);
+  box-shadow: -10px 15px 36px light-dark(#25282c18, #0008);
+}
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] { width: min(320px, calc(100vw - 18px)); padding-inline: 18px; }
+.workspace-shortcuts-panel .workspace-shortcuts-toolbar { min-height: 54px; margin-bottom: 24px; gap: 10px; }
+.workspace-shortcuts-brand { gap: 10px; }
+.workspace-shortcuts-brand img { width: 36px; height: 36px; border-radius: 11px; }
+.workspace-shortcuts-brand strong { font-size: 22px; font-weight: 700; letter-spacing: -.045em; }
+.workspace-shortcuts-expand { width: 38px; height: 38px; border: 0; border-radius: 13px; background: light-dark(#ffffff9c, #ffffff0a); box-shadow: 0 4px 12px light-dark(#24282d16, #0006), inset 0 1px 0 light-dark(#fff, #ffffff18); }
+.workspace-shortcuts-panel .workspace-shortcuts-content { margin-block: 0; }
+.workspace-shortcuts-panel .workspace-shortcuts-overview,
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-overview { display: grid; grid-template-rows: 1fr; margin-bottom: 26px; opacity: 1; visibility: visible; }
+.workspace-shortcuts-panel .workspace-shortcuts-overview .workspace-guide { overflow: visible; }
+.workspace-shortcuts-panel .workspace-guide-section-heading { margin: 0 9px 8px; color: var(--guide-muted); font-size: 13px; font-weight: 450; letter-spacing: 0; }
+.workspace-shortcuts-panel .workspace-guide-section-heading span { color: inherit; }
+.workspace-shortcuts-panel .workspace-guide-steps { gap: 3px; }
+.workspace-shortcuts-panel .workspace-guide-steps::before { display: none; }
+.workspace-shortcuts-panel .workspace-guide-steps button {
+  min-height: 51px; grid-template-columns: 24px minmax(0, 1fr); gap: 15px;
+  padding: 8px 11px; border: 0; border-radius: 16px; background: transparent; box-shadow: none;
+  color: var(--guide-ink); transition: background .22s ease, box-shadow .22s ease, transform .25s cubic-bezier(.2,.8,.2,1);
+}
+.workspace-shortcuts-panel .workspace-guide-step-icon { width: 24px; height: 24px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--guide-ink); }
+.workspace-shortcuts-panel .workspace-guide-steps strong { font-size: 14px; font-weight: 500; }
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled),
+.workspace-shortcuts-panel .workspace-guide-steps button:focus-visible { border: 0; background: light-dark(#ffffffb0, #ffffff10); box-shadow: 0 7px 18px light-dark(#2b2e3215, #0005), inset 0 1px 0 light-dark(#fff, #ffffff1b); transform: translateX(2px); }
+.workspace-shortcuts-panel .workspace-guide-steps button:hover:not(:disabled) .workspace-guide-step-icon { border: 0; background: transparent; color: var(--guide-ink); }
+.workspace-shortcuts-panel .workspace-shortcuts-section-heading { margin: 0 9px 8px; }
+.workspace-shortcuts-panel .workspace-shortcuts-content h2 { color: var(--guide-muted); font-size: 13px; font-weight: 450; letter-spacing: 0; }
+.workspace-shortcuts-panel .workspace-shortcuts-list { gap: 3px; }
+.workspace-shortcuts-panel .workspace-shortcut,
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcut { min-height: 51px; grid-template-columns: 24px minmax(0, 1fr); gap: 15px; padding: 8px 11px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; color: var(--guide-ink); font-size: 14px; }
+.workspace-shortcuts-panel .workspace-shortcut > svg { color: var(--guide-ink); }
+.workspace-shortcuts-panel .workspace-shortcut:hover:not(:disabled),
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcut:hover:not(:disabled) { border: 0; background: light-dark(#ffffffb0, #ffffff10); box-shadow: 0 7px 18px light-dark(#2b2e3215, #0005), inset 0 1px 0 light-dark(#fff, #ffffff1b); transform: translateX(2px); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { gap: 15px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 14px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-section-heading, .workspace-shortcuts-section-heading) { display: none; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps { gap: 5px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps button,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut { width: 44px; height: 44px; min-height: 44px; grid-template-columns: 24px; place-content: center; justify-items: center; padding: 0; border: 0; border-radius: 13px; background: transparent; box-shadow: none; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps strong,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut span { display: none; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps button:hover:not(:disabled),
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut:hover:not(:disabled) { border: 0; background: light-dark(#ffffffc0, #ffffff16); box-shadow: 0 6px 16px light-dark(#2b2e321b, #0006); transform: translateY(-2px); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut > svg { width: 21px; height: 21px; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shortcuts-panel .workspace-guide-steps button,
+  .workspace-shortcuts-panel .workspace-shortcut { transition: none; }
+  .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-shortcut):hover:not(:disabled) { transform: none; }
+}
+
+/* Keep the navigation flush with the viewport and let GSAP own its width. */
+.workspace-shell .workspace-shortcuts-panel,
+.workspace-shell .workspace-shortcuts-panel[data-active="false"],
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 24px 0 0 24px;
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(#b9bdc1, #777b80) transparent;
+  scrollbar-gutter: auto;
+  animation: none;
+  transition: box-shadow .28s ease;
+}
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] { width: min(520px, 100vw); }
+.workspace-shell .workspace-shortcuts-panel::-webkit-scrollbar { width: 5px; }
+.workspace-shell .workspace-shortcuts-panel::-webkit-scrollbar-track { background: transparent; }
+.workspace-shell .workspace-shortcuts-panel::-webkit-scrollbar-thumb { border-radius: 999px; background: light-dark(#b9bdc1, #777b80); }
+.workspace-shortcuts-brand > span { flex: none; }
+.workspace-shortcuts-brand strong { font-family: var(--font-instrument), "General Sans", sans-serif; font-size: 21px; font-weight: 650; letter-spacing: -.04em; text-transform: lowercase; }
+.workspace-shell .workspace-shortcuts-expand,
+.workspace-shell .workspace-shortcuts-expand:hover:not(:disabled) { border: 0; background: transparent; box-shadow: none; transform: none; }
+.workspace-shell .workspace-shortcuts-expand { color: var(--guide-ink); }
+.workspace-shell .workspace-shortcuts-expand:hover:not(:disabled) { color: light-dark(#111, #fff); }
+.workspace-shortcuts-panel .workspace-shortcuts-overview,
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-overview { transition: none; }
+@media (prefers-reduced-motion: reduce) { .workspace-shell .workspace-shortcuts-panel { transition: none; } }
+
+/* The rail belongs to the workspace content, with square edges and steady rows. */
+.workspace-shell .workspace-shortcuts-panel,
+.workspace-shell .workspace-shortcuts-panel[data-active="false"],
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  border-radius: 0;
+}
+@media (min-width: 901px) { .workspace-shell .workspace-shortcuts-panel[data-active="true"] { width: min(48%, 520px); } }
+.workspace-shortcuts-panel .workspace-shortcuts-toolbar,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 80px; min-height: 80px; max-height: 80px; align-items: flex-start; gap: 4px; margin-bottom: 12px; }
+.workspace-shortcuts-brand { position: relative; overflow: visible; }
+.workspace-shortcuts-brand strong,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-brand strong { position: absolute; top: 50%; left: 46px; display: block; width: max-content; translate: 0 -50%; white-space: nowrap; transition: none; }
+.workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-brand strong { transition: none; }
+.workspace-shortcuts-panel .workspace-guide-steps button,
+.workspace-shortcuts-panel .workspace-shortcut { position: relative; }
+.workspace-shortcuts-panel .workspace-guide-steps strong,
+.workspace-shortcuts-panel .workspace-shortcut span,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps strong,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut span { position: absolute; top: 50%; left: 50px; display: block; width: max-content; max-width: calc(100% - 55px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; translate: 0 -50%; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-section-heading,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-section-heading { display: flex; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-guide-steps button,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut { height: 51px; min-height: 51px; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 26px; }
+
+/* Match the workspace bounds and keep the compact header close to the tools. */
+.workspace-shell .workspace-shortcuts-panel,
+.workspace-shell .workspace-shortcuts-panel[data-active="false"],
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] { height: auto; min-height: 0; max-height: 100%; }
+.workspace-shortcuts-panel .workspace-shortcuts-toolbar { transition: height .46s cubic-bezier(.2,.8,.2,1), min-height .46s cubic-bezier(.2,.8,.2,1), max-height .46s cubic-bezier(.2,.8,.2,1), margin-bottom .46s cubic-bezier(.2,.8,.2,1); }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 60px; min-height: 60px; max-height: 60px; gap: 0; margin-bottom: 0; }
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-expand { width: 24px; height: 24px; margin-left: 6px; }
+.workspace-shortcuts-brand strong { font-weight: 500; }
+.workspace-shortcuts-panel .workspace-guide-step-icon svg,
+.workspace-shortcuts-panel .workspace-shortcut > svg,
+.workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut > svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .workspace-shortcuts-panel .workspace-shortcuts-toolbar { transition: none; } }
