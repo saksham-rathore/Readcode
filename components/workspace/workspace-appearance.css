@@ -19,8 +19,8 @@
 .workspace-shell .workspace-frame { box-shadow: none; }
 .workspace-shell .workspace-bar {
   z-index: 2;
-  background: var(--workspace-surface);
-  box-shadow: inset 0 -1px 0 var(--workspace-line), 0 3px 10px light-dark(#25282c12, #0005);
+  background: linear-gradient(180deg, light-dark(#fff, #292a2d), light-dark(var(--readcode-canvas), #191a1c));
+  box-shadow: 0 3px 8px light-dark(#25282c12, #0006), 0 10px 22px -14px light-dark(#25282c28, #000a);
 }
 .workspace-shell .workspace-nav { background: var(--workspace-chrome); }
 .workspace-shell .workspace-shortcuts-panel {
@@ -261,3 +261,25 @@
 .workspace-shell .workspace-repo .workspace-quiet:hover:not(:disabled) { background: light-dark(#e8eaf0, #3e4148); }
 .workspace-shell .workspace-repo button:disabled { opacity: .56; }
 @media (prefers-reduced-motion: reduce) { .workspace-shell .workspace-repo-tabs button { transition: none; } .workspace-shell .workspace-repo .workspace-action:hover:not(:disabled) { transform: none; } }
+
+.workspace-thread-details {
+  position: fixed;
+  z-index: 8;
+  width: min(246px, calc(100vw - 24px));
+  padding: 13px;
+  border: 1px solid light-dark(#e4e5e9, #42444b);
+  border-radius: 13px;
+  background: linear-gradient(150deg, light-dark(#fff, #2b2c31), light-dark(#f7f8fa, #232429));
+  box-shadow: 0 14px 34px light-dark(#1b202a22, #0008);
+  color: var(--workspace-ink);
+  pointer-events: none;
+  animation: workspace-thread-details-in .18s ease-out both;
+}
+.workspace-thread-details-heading { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 10px; }
+.workspace-thread-details-avatar { display: grid; width: 29px; height: 29px; flex: none; place-items: center; border-radius: 8px; background: light-dark(#f0f2f5, #363941); }
+.workspace-thread-details-heading strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; font-weight: 650; line-height: 1.3; }
+.workspace-thread-details-row { display: flex; align-items: center; gap: 9px; min-height: 25px; color: var(--workspace-muted); font-size: 11px; }
+.workspace-thread-details-row svg { flex: none; }
+.workspace-thread-details-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes workspace-thread-details-in { from { opacity: 0; transform: translateX(-5px) scale(.985); } to { opacity: 1; transform: translateX(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .workspace-thread-details { animation: none; } }

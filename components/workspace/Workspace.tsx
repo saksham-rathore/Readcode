@@ -192,6 +192,7 @@ export default function Workspace() {
   const detailsThread = threads.find(item => item.id === detailsThreadId);
   const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
   const detailsAgent = agents?.find(item => item.id === detailsThread?.agent_id);
+  const detailsWorktree = detailsThread ? threadWorktrees[detailsThread.id] : undefined;
   useEffect(() => {
     if (!detailsThreadId) return;
     const controller = new AbortController();
@@ -674,8 +675,13 @@ export default function Workspace() {
           <li key={item.id}>
             <button className="workspace-thread-button"
               aria-current={item.id === threadId ? "page" : undefined}
+              aria-describedby={detailsThreadId === item.id ? "workspace-thread-details" : undefined}
               disabled={creatingThread}
-              onClick={() => { setThreadId(item.id); setShowNav(false); }}
+              onPointerEnter={event => { if (event.pointerType === "mouse") openThreadDetails(item.id, event.currentTarget); }}
+              onPointerLeave={closeThreadDetails}
+              onFocus={event => openThreadDetails(item.id, event.currentTarget, 0)}
+              onBlur={closeThreadDetails}
+              onClick={() => { closeThreadDetails(); setThreadId(item.id); setShowNav(false); }}
             >
               <AgentAvatar type={item.avatar} size={36} state={replying(item.id) ? "working" : "default"} />
               <span className="workspace-thread-copy"><strong>{item.title}</strong><span className="workspace-thread-preview" data-waiting={!replying(item.id) && item.task_status === "open" && item.preview_role === "assistant"}>
@@ -730,7 +736,7 @@ export default function Workspace() {
           <button className="workspace-icon workspace-round-action" disabled={!project || creatingThread} aria-label="New thread" title="New thread" onClick={() => { setThreadId(""); setShowNav(false); }}><NotePencilIcon size={18} weight="bold" /></button>
         </div>
         {loading && <p className="workspace-muted">Loading projects…</p>}
-        <div className="workspace-thread-scroll">
+        <div className="workspace-thread-scroll" onScroll={closeThreadDetails}>
           {renderThreads(visibleThreads)}
           {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
         </div>
@@ -740,6 +746,15 @@ export default function Workspace() {
           <CaretDownIcon className="workspace-user-footer-arrow" size={14} weight="bold" aria-hidden="true" />
         </button>
       </aside>
+
+      {detailsThread && <div id="workspace-thread-details" className="workspace-thread-details" role="tooltip" style={detailsPosition}>
+        <div className="workspace-thread-details-heading"><span className="workspace-thread-details-avatar"><AgentAvatar type={detailsThread.avatar} size={25} /></span><strong>{detailsThread.title}</strong></div>
+        <div className="workspace-thread-details-row"><FolderSimpleIcon size={15} aria-hidden="true" /><span>{detailsProject?.name ?? "Project unavailable"}</span></div>
+        <div className="workspace-thread-details-row"><GitBranchIcon size={15} aria-hidden="true" /><span title={detailsWorktree && detailsWorktree !== "unavailable" ? detailsWorktree.branch ?? undefined : undefined}>{detailsWorktree === "unavailable" ? "Worktree unavailable" : detailsWorktree?.ready ? detailsWorktree.branch : detailsWorktree ? "Worktree not opened" : "Checking worktree…"}</span></div>
+        <div className="workspace-thread-details-row"><CpuIcon size={15} aria-hidden="true" /><span>{detailsAgent ? `${detailsAgent.label} · ${detailsAgent.model}` : detailsThread.agent_id}</span></div>
+        <div className="workspace-thread-details-row"><CheckCircleIcon size={15} aria-hidden="true" /><span>{detailsThread.task_status === "in_progress" ? "In progress" : detailsThread.task_status === "done" ? "Done" : "Open"}</span></div>
+        <div className="workspace-thread-details-row"><ClockIcon size={15} aria-hidden="true" /><span>Updated {messageTime(detailsThread.updated_at)}</span></div>
+      </div>}
 
       <div className="workspace-frame">
       <header className="workspace-bar">
