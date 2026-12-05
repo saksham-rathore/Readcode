@@ -17,23 +17,14 @@ const avatars: { value: string; shape: AgentShape; label: string }[] = [
   { value: "star", shape: "star", label: "Star" },
 ];
 
-export function ProfileSetup() {
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [avatar, setAvatar] = useState("clover");
+export type ProfileAccount = { email: string; display_name: string | null; avatar: string };
+
+export function ProfileSetup({ account, onSaved }: { account: ProfileAccount | null; onSaved: (account: ProfileAccount) => void }) {
+  const [name, setName] = useState(account?.display_name ?? "");
+  const [avatar, setAvatar] = useState(account?.avatar ?? "clover");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/account", { signal: controller.signal }).then(response => response.json()).then(data => {
-      if (controller.signal.aborted || !data.account) return;
-      setEmail(data.account.email);
-      setName(data.account.display_name ?? "");
-      setAvatar(avatars.some(option => option.value === data.account.avatar) ? data.account.avatar : "clover");
-    }).catch(() => { if (!controller.signal.aborted) setError("Could not load your profile."); });
-    return () => controller.abort();
-  }, []);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -47,6 +38,7 @@ export function ProfileSetup() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Could not save your profile.");
       setName(data.account.display_name);
+      onSaved(data.account);
       setSaved(true);
     } catch (cause) { setError((cause as Error).message); }
     finally { setSaving(false); }
@@ -55,7 +47,7 @@ export function ProfileSetup() {
   return <form className="workspace-profile" onSubmit={save}>
     <div className="workspace-profile-heading">
       <span className="workspace-profile-avatar"><AgentAvatar type={shape} size={48} /></span>
-      <span><strong>{name.trim() || "Set up your profile"}</strong><small>{email}</small></span>
+      <span><strong>{name.trim() || "Set up your profile"}</strong><small>{account?.email ?? ""}</small></span>
     </div>
     <label htmlFor="workspace-profile-name">Profile name</label>
     <input id="workspace-profile-name" value={name} maxLength={60} required placeholder="Your name" onChange={event => { setName(event.target.value); setSaved(false); }} />

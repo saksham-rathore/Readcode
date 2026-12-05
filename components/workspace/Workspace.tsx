@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, CopyIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -11,7 +11,7 @@ import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
 import ProjectSourcePicker from "./ProjectSourcePicker";
 import ProfileDialog from "./ProfileDialog";
-import ShortcutGuide, { type ShortcutKey } from "./ShortcutGuide";
+import ShortcutGuide, { type ProfileAccount, type ShortcutKey } from "./ShortcutGuide";
 import WorkspaceActions from "./WorkspaceActions";
 import WorkspacePreview from "./WorkspacePreview";
 import WorkspacePullRequests from "./WorkspacePullRequests";
@@ -24,7 +24,7 @@ const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 const notchDesktopNotice = "Open Readcode in the desktop app to use Universal Notch.";
 type Theme = "light" | "dark";
-type Account = { email: string; display_name: string | null; avatar: string };
+type ThreadWorktree = { imported: boolean; ready: boolean; branch: string | null };
 type SpeechCapture = {
   lang: string;
   continuous: boolean;
@@ -114,7 +114,7 @@ function ProjectSwitcher({ projects, projectId, disabled, onChange }: { projects
 export default function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[] | null>(null);
-  const [account, setAccount] = useState<Account | null>(null);
+  const [account, setAccount] = useState<ProfileAccount | null>(null);
   const [modelError, setModelError] = useState("");
   const [projectId, setProjectId] = useState("");
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -127,6 +127,12 @@ export default function Workspace() {
   const [streamingReplies, setStreamingReplies] = useState<Record<string, string>>({});
   const [workingNow, setWorkingNow] = useState(0);
   const [copiedMessageId, setCopiedMessageId] = useState("");
+  const [copiedLinkId, setCopiedLinkId] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState("");
+  const [editedMessage, setEditedMessage] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingMessage, setSavingMessage] = useState(false);
+  const [branchingMessageId, setBranchingMessageId] = useState("");
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
@@ -151,15 +157,22 @@ export default function Workspace() {
   const [showTerminal, setShowTerminal] = useState(false);
   const [navigation, setNavigation] = useState<Array<{ projectId: string; threadId: string }>>([]);
   const [navigationIndex, setNavigationIndex] = useState(-1);
+  const [detailsThreadId, setDetailsThreadId] = useState("");
+  const [detailsPosition, setDetailsPosition] = useState({ top: 0, left: 0 });
+  const [threadWorktrees, setThreadWorktrees] = useState<Record<string, ThreadWorktree | "unavailable">>({});
   const navigating = useRef(false);
+  const detailsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
   const desktop = useReadcodeDesktop();
   const messages = useRef<HTMLDivElement>(null);
+  const editAnchor = useRef<HTMLButtonElement>(null);
+  const editPanel = useRef<HTMLElement>(null);
   const followMessages = useRef(true);
   const autoScrolling = useRef(false);
   const autoScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewedThread = useRef("");
   const attachmentInput = useRef<HTMLInputElement>(null);
+  const composerInput = useRef<HTMLTextAreaElement>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const threadSearch = useRef<HTMLInputElement>(null);
   const shell = useRef<HTMLElement>(null);
@@ -170,11 +183,73 @@ export default function Workspace() {
   const thread = threads.find(item => item.id === threadId);
   const showRepo = !showShortcuts && (repoPreference ?? false);
   const history = histories[threadId];
+  const editingMessage = history?.messages.find(item => item.id === editingMessageId && item.role === "user");
   const threadPending = pending[threadId];
   const streamingReply = streamingReplies[threadId] ?? "";
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
+  const detailsThread = threads.find(item => item.id === detailsThreadId);
+  const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
+  const detailsAgent = agents?.find(item => item.id === detailsThread?.agent_id);
+  useEffect(() => {
+    if (!detailsThreadId) return;
+    const controller = new AbortController();
+    workspaceRequest<ThreadWorktree>(`threads/${detailsThreadId}/worktree`, undefined, controller.signal)
+      .then(status => { if (!controller.signal.aborted) setThreadWorktrees(items => ({ ...items, [detailsThreadId]: status })); })
+      .catch(() => { if (!controller.signal.aborted) setThreadWorktrees(items => ({ ...items, [detailsThreadId]: "unavailable" })); });
+    return () => controller.abort();
+  }, [detailsThreadId]);
+  useEffect(() => () => { if (detailsTimer.current) clearTimeout(detailsTimer.current); }, []);
+
+  function closeThreadDetails() {
+    if (detailsTimer.current) clearTimeout(detailsTimer.current);
+    setDetailsThreadId("");
+  }
+
+  function openThreadDetails(id: string, button: HTMLButtonElement, delay = 150) {
+    if (detailsTimer.current) clearTimeout(detailsTimer.current);
+    detailsTimer.current = setTimeout(() => {
+      if (!button.isConnected) return;
+      const bounds = button.getBoundingClientRect();
+      const nav = shell.current?.querySelector(".workspace-nav")?.getBoundingClientRect();
+      setDetailsPosition({
+        top: Math.max(12, Math.min(bounds.top, window.innerHeight - 210)),
+        left: Math.max(12, Math.min((nav?.right ?? bounds.right) + 9, window.innerWidth - 258)),
+      });
+      setDetailsThreadId(id);
+    }, delay);
+  }
+  useLayoutEffect(() => {
+    const anchor = editAnchor.current;
+    const panel = editPanel.current;
+    const chat = panel?.parentElement;
+    if (!editingMessage || !anchor || !panel || !chat) return;
+    function positionPanel() {
+      if (!anchor || !panel || !chat) return;
+      const anchorBounds = anchor.getBoundingClientRect();
+      const chatBounds = chat.getBoundingClientRect();
+      const panelBounds = panel.getBoundingClientRect();
+      const composerTop = composerInput.current?.getBoundingClientRect().top ?? chatBounds.bottom;
+      const availableBottom = Math.min(chatBounds.bottom, composerTop) - chatBounds.top - 12;
+      const below = anchorBounds.bottom - chatBounds.top + 8;
+      const above = anchorBounds.top - chatBounds.top - panelBounds.height - 8;
+      const top = below + panelBounds.height <= availableBottom ? below : above;
+      panel.style.top = `${Math.max(12, Math.min(top, chatBounds.height - panelBounds.height - 12))}px`;
+      panel.style.right = `${Math.max(12, Math.min(chatBounds.right - anchorBounds.right, chatBounds.width - panelBounds.width - 12))}px`;
+    }
+    positionPanel();
+    const observer = new ResizeObserver(positionPanel);
+    observer.observe(panel);
+    const scroller = messages.current;
+    scroller?.addEventListener("scroll", positionPanel);
+    window.addEventListener("resize", positionPanel);
+    return () => {
+      observer.disconnect();
+      scroller?.removeEventListener("scroll", positionPanel);
+      window.removeEventListener("resize", positionPanel);
+    };
+  }, [editingMessage, threadId]);
   useEffect(() => {
     if (!projectId) return;
     if (navigating.current) { navigating.current = false; return; }
@@ -209,10 +284,62 @@ export default function Workspace() {
     try {
       await navigator.clipboard.writeText(message.content);
       setCopiedMessageId(message.id);
+      setCopiedLinkId("");
       if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopiedMessageId(""), 2000);
+      copyTimer.current = setTimeout(() => { setCopiedMessageId(""); setCopiedLinkId(""); }, 2000);
     } catch {
       setNotice("Could not copy this response. Check clipboard access and try again.");
+    }
+  }
+
+  async function copyMessageLink(message: Message) {
+    const url = new URL("/workspace", window.location.origin);
+    url.searchParams.set("project", projectId);
+    url.searchParams.set("thread", threadId);
+    url.hash = `message-${message.id}`;
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedLinkId(message.id);
+      setCopiedMessageId("");
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => { setCopiedMessageId(""); setCopiedLinkId(""); }, 2000);
+    } catch {
+      setNotice("Could not copy the message link. Check clipboard access and try again.");
+    }
+  }
+
+  async function saveEditedMessage(message: Message) {
+    const content = editedMessage.trim();
+    if (!content || savingMessage || pending[threadId]) return;
+    setSavingMessage(true);
+    setEditError("");
+    try {
+      const updated = await workspaceRequest<Message>(`threads/${threadId}/messages/${message.id}/edit`, { content });
+      setHistories(items => {
+        const current = items[threadId];
+        return current ? { ...items, [threadId]: { ...current, messages: current.messages.map(item => item.id === updated.id ? updated : item) } } : items;
+      });
+      setEditingMessageId("");
+    } catch (error) {
+      setEditError((error as Error).message);
+    } finally {
+      setSavingMessage(false);
+    }
+  }
+
+  async function branchFromResponse(message: Message) {
+    if (!threadId || branchingMessageId) return;
+    setBranchingMessageId(message.id);
+    try {
+      const branch = await workspaceRequest<History>(`threads/${threadId}/messages/${message.id}/branch`, {});
+      setThreads(items => [branch, ...items.filter(item => item.id !== branch.id)]);
+      setHistories(items => ({ ...items, [branch.id]: branch }));
+      setThreadId(branch.id);
+      setShowNav(false);
+    } catch (error) {
+      setNotice((error as Error).message);
+    } finally {
+      setBranchingMessageId("");
     }
   }
 
@@ -223,7 +350,7 @@ export default function Workspace() {
       .then(data => { if (!controller.signal.aborted && data.account) setAccount(data.account); })
       .catch(() => {});
     return () => controller.abort();
-  }, [showShortcuts, showProfile]);
+  }, [showShortcuts]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -300,6 +427,19 @@ export default function Workspace() {
     autoScrollTimer.current = setTimeout(() => { autoScrolling.current = false; }, 700);
     return () => { window.cancelAnimationFrame(frame); if (autoScrollTimer.current) clearTimeout(autoScrollTimer.current); };
   }, [history, threadId, threadPending, streamingReply]);
+
+  useEffect(() => {
+    const targetId = window.location.hash.slice(1);
+    if (!history || !/^message-[a-f0-9-]{36}$/.test(targetId)) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      if (target && messages.current?.contains(target)) {
+        target.scrollIntoView({ block: "center" });
+        followMessages.current = false;
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [history, threadId]);
 
   async function attachLocalFile(file: File | undefined) {
     if (!file) return;
@@ -412,7 +552,9 @@ export default function Workspace() {
         const result = await workspaceRequest<History>(`threads/${threadId}`, undefined, controller.signal);
         if (!controller.signal.aborted) setHistories(current => {
           const previous = current[threadId];
-          return previous?.messages.at(-1)?.id === result.messages.at(-1)?.id ? current : { ...current, [threadId]: result };
+          return previous && previous.messages.length === result.messages.length && previous.messages.every((message, index) =>
+            message.id === result.messages[index].id && message.content === result.messages[index].content
+          ) ? current : { ...current, [threadId]: result };
         });
       } catch {
         // Keep the most recent successful history visible while offline.
@@ -556,6 +698,16 @@ export default function Workspace() {
     return true;
   }
 
+  function replyToResponse(message: Message) {
+    const excerpt = message.content.trim().slice(0, 1600);
+    const quote = excerpt.split("\n").map(line => `> ${line}`).join("\n") + (message.content.trim().length > 1600 ? "\n> …" : "");
+    if (!addToDraft(`${quote}\n\n`)) {
+      setNotice("Wait for the active reply or shorten your draft before quoting this response.");
+      return;
+    }
+    requestAnimationFrame(() => composerInput.current?.focus());
+  }
+
   return (
     <main className="workspace-shell" data-theme={browserTheme} ref={shell}>
       <aside className="workspace-nav" aria-label="Projects and threads" data-open={showNav}>
@@ -622,15 +774,28 @@ export default function Workspace() {
             onTouchStart={() => { autoScrolling.current = false; followMessages.current = false; }}
             onScroll={event => { if (autoScrolling.current) return; const element = event.currentTarget; followMessages.current = element.scrollHeight - element.scrollTop - element.clientHeight < 100; }}>
             {thread && !history && !chatErrors[draftId] && <p className="workspace-muted">Loading the thread…</p>}
-            {history?.messages.map(message => (
-              <Fragment key={message.id}>
-                <article className="workspace-message" data-role={message.role} aria-label={message.role === "user" ? "Your message" : "Readcode response"}>
-                  {message.role === "assistant" ? <MessageContent content={message.content} /> : <div className="workspace-message-text">{message.content}</div>}
-                  {message.role === "assistant" && <button type="button" className="workspace-message-copy" aria-label={copiedMessageId === message.id ? "Copied" : "Copy response"} title={copiedMessageId === message.id ? "Copied" : "Copy response"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={15} /> : <CopyIcon size={15} />}</button>}
-                </article>
-                {message.role === "user" && <div className="workspace-user-meta"><time dateTime={message.created_at}>{messageTime(message.created_at)}</time><button type="button" aria-label="Copy your message" title="Copy your message" onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={13} /> : <CopyIcon size={13} />}</button></div>}
-              </Fragment>
-            ))}
+              {history?.messages.map(message => message.role === "user" ? (
+                <div className="workspace-user-message" key={message.id}>
+                  <article id={`message-${message.id}`} className="workspace-message" data-role="user" aria-label="Your message">
+                    <div className="workspace-message-text">{message.content}</div>
+                  </article>
+                  <div className="workspace-user-meta"><time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+                    <div className="workspace-user-actions">
+                      <button type="button" aria-label="Edit your message" title="Edit your message" disabled={Boolean(pending[threadId])} onClick={event => { editAnchor.current = event.currentTarget; setEditingMessageId(message.id); setEditedMessage(message.content); setEditError(""); }}><PencilSimpleIcon size={14} /></button>
+                      <button type="button" aria-label={copiedMessageId === message.id ? "Copied message" : "Copy your message"} title={copiedMessageId === message.id ? "Copied" : "Copy your message"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={14} /> : <CopyIcon size={14} />}</button>
+                      <button type="button" aria-label={copiedLinkId === message.id ? "Copied message link" : "Copy link to message"} title={copiedLinkId === message.id ? "Copied link" : "Copy link to message"} onClick={() => void copyMessageLink(message)}>{copiedLinkId === message.id ? <CheckIcon size={14} /> : <LinkIcon size={14} />}</button>
+                    </div>
+                  </div>
+                </div>
+              ) : <div className="workspace-assistant-message" key={message.id}>
+                <article id={`message-${message.id}`} className="workspace-message" data-role="assistant" aria-label="Readcode response"><MessageContent content={message.content} /></article>
+                <div className="workspace-assistant-meta">
+                  <button type="button" aria-label={copiedMessageId === message.id ? "Copied response" : "Copy response"} title={copiedMessageId === message.id ? "Copied" : "Copy response"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={14} /> : <CopyIcon size={14} />}</button>
+                  <button type="button" aria-label="Branch from response" title="Branch from response" disabled={Boolean(branchingMessageId)} onClick={() => void branchFromResponse(message)}><GitForkIcon size={14} /></button>
+                  <button type="button" aria-label="Reply to response" title="Reply to response" disabled={Boolean(pending[threadId])} onClick={() => replyToResponse(message)}><ArrowBendUpLeftIcon size={14} /></button>
+                  <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+                </div>
+              </div>)}
             {pending[threadId] && sendingPrompt[threadId] && <><article className="workspace-message workspace-message-pending" data-role="user" aria-label="Your message"><div className="workspace-message-text">{sendingPrompt[threadId]}</div></article><div className="workspace-user-meta"><time dateTime={sendingAt[threadId]}>{messageTime(sendingAt[threadId])}</time></div></>}
             {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-progress" role="status" aria-label="Assistant is working">
               <div className="workspace-progress-head">Working{pending[threadId] && sendingAt[threadId] ? ` for ${Math.max(0, Math.floor((workingNow - new Date(sendingAt[threadId]).getTime()) / 1000))}s` : ""}</div>
@@ -638,6 +803,14 @@ export default function Workspace() {
             </div>}
             {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><MessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
+          {editingMessage && <aside ref={editPanel} className="workspace-message-edit-panel" role="dialog" aria-label="Edit message" aria-modal="false" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setEditingMessageId(""); } }}>
+            <form className="workspace-message-edit" onSubmit={event => { event.preventDefault(); void saveEditedMessage(editingMessage); }}>
+              <div className="workspace-message-edit-heading"><span><PencilSimpleIcon size={15} aria-hidden="true" /> Edit message</span><small>Esc to cancel</small></div>
+              <textarea aria-label="Edit your message" autoFocus maxLength={12000} value={editedMessage} onChange={event => setEditedMessage(event.target.value)} />
+              {editError && <small className="workspace-message-edit-error" role="alert">{editError}</small>}
+              <div className="workspace-message-edit-footer"><button type="button" onClick={() => setEditingMessageId("")}>Cancel</button><button type="submit" disabled={!editedMessage.trim() || savingMessage || Boolean(pending[threadId])}>{!savingMessage && <CheckIcon size={15} aria-hidden="true" />}{savingMessage ? "Saving…" : "Save changes"}</button></div>
+            </form>
+          </aside>}
           <form className="workspace-composer" onSubmit={send}>
             {chatErrors[draftId] && <p className="workspace-alert" role="alert">{chatErrors[draftId]}</p>}
             {micError && <p className="workspace-alert" role="alert">{micError}</p>}
@@ -652,7 +825,7 @@ export default function Workspace() {
               <button type="button" className="workspace-setup-close" aria-label="Dismiss setup notice" onClick={() => setSetupPrompt(null)}>×</button>
             </div>}
             <div className="workspace-composer-box">
-              <textarea aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onKeyDown={event => {
+              <textarea ref={composerInput} aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
               }} onChange={event => {
                 const value = event.target.value;
@@ -717,7 +890,7 @@ export default function Workspace() {
             <WorkspaceSideChat key={threadId} threadId={threadId} agentId={agentId} modelAvailable={Boolean(modelAvailable)} />
           )}
         </ShortcutGuide>
-        <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} onAgentCreated={agent => {
+        <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} account={account} onProfileSaved={setAccount} onAgentCreated={agent => {
           setAgents(current => [...(current ?? []).filter(item => item.id !== agent.id), agent]);
           if (thread) void updateTask(agent.id, thread.task_status);
           else setDraftAgent(agent.id);

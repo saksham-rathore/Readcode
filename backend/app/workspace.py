@@ -50,6 +50,10 @@ class OpenSideChat(BaseModel):
     agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
 
 
+class MessageEdit(BaseModel):
+    content: str = Field(min_length=1, max_length=12_000, pattern=r"\S")
+
+
 class FileWrite(Approval):
     path: str = Field(max_length=600)
     content: str = Field(max_length=TEXT_LIMIT)
@@ -345,6 +349,51 @@ async def thread_history(thread: ThreadAccess, db: Database):
     return ThreadHistory(
         **describe_thread(thread, task).model_dump(),
         messages=[MessageRead.model_validate(message) for message in reversed(result.all())],
+    )
+
+
+@router.post("/threads/{thread_id}/messages/{message_id}/edit", response_model=MessageRead)
+async def edit_user_message(payload: MessageEdit, message_id: UUID, thread: ThreadAccess, db: Database):
+    message = await db.scalar(select(Message).where(
+        Message.id == str(message_id), Message.conversation_id == thread.id, Message.role == "user",
+    ))
+    if message is None:
+        raise HTTPException(404, "Message not found.")
+    message.content = payload.content.strip()
+    await db.commit()
+    return MessageRead.model_validate(message)
+
+
+@router.post("/threads/{thread_id}/messages/{message_id}/branch", response_model=ThreadHistory, status_code=201)
+async def branch_from_response(message_id: UUID, thread: ThreadAccess, owner: Owner, db: Database):
+    source = await db.scalar(select(Message).where(
+        Message.id == str(message_id), Message.conversation_id == thread.id, Message.role == "assistant",
+    ))
+    if source is None:
+        raise HTTPException(404, "Response not found.")
+    parent_task = await db.get(ConversationTask, thread.id)
+    if parent_task is None:
+        raise HTTPException(409, "This thread has no agent to continue with.")
+    originals = await db.scalars(select(Message).where(Message.conversation_id == thread.id).order_by(
+        Message.created_at, Message.id,
+    ))
+    branch = Conversation(owner_id=owner, project_id=thread.project_id, title=f"{thread.title[:170]} (branch)")
+    db.add(branch)
+    await db.flush()
+    task = ConversationTask(conversation_id=branch.id, agent_id=parent_task.agent_id, status="open", avatar=parent_task.avatar)
+    db.add(task)
+    copied = []
+    for original in originals:
+        message = Message(conversation_id=branch.id, role=original.role, content=original.content, created_at=original.created_at)
+        db.add(message)
+        copied.append(message)
+        if original.id == source.id:
+            break
+    await db.flush()
+    await db.commit()
+    return ThreadHistory(
+        **describe_thread(branch, task, source.content[:180], source.role).model_dump(),
+        messages=[MessageRead.model_validate(message) for message in copied],
     )
 
 

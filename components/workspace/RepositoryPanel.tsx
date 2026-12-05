@@ -157,8 +157,10 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
 
   return (
     <aside className="workspace-repo" aria-label="Repository tools" aria-busy={busy}>
-      <div className="workspace-section-heading"><h2><GitBranchIcon size={17} aria-hidden="true" /> {threadId ? "Worktree" : "Repository"}</h2></div>
-      {worktree?.branch && <code className="workspace-branch" title={worktree.branch}>{worktree.branch}</code>}
+      <div className="workspace-repo-heading">
+        <span className="workspace-repo-heading-icon"><GitBranchIcon size={18} aria-hidden="true" /></span>
+        <div><h2>{threadId ? "Worktree" : "Repository"}</h2>{worktree?.branch && <code className="workspace-branch" title={worktree.branch}>{worktree.branch}</code>}</div>
+      </div>
       {notice && <p className="workspace-repo-notice" role="status">{notice}</p>}
       {worktree && !worktree.imported && !project.repository_url && <form className="workspace-stack" onSubmit={connect}>
         <label>Public repository URL<input name="repository_url" type="url" maxLength={2048} placeholder="https://github.com/owner/repo" required /><small>GitHub, GitLab.com, or Codeberg over HTTPS</small></label>
@@ -195,17 +197,25 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
           <button className="workspace-quiet" disabled={busy} onClick={() => setDiffAttempt(attempt => attempt + 1)}>Refresh changes</button>
           {diff && (diff.status ? <><pre className="workspace-diff">{diff.status}</pre><pre className="workspace-diff">{diff.diff || "No tracked changes to compare. New files are listed above."}</pre></> : <p className="workspace-muted">No changes in this worktree.</p>)}
         </div>}
-        {tab === "checkpoints" && <div className="workspace-stack">
-          <form className="workspace-inline" onSubmit={saveCheckpoint}>
-            <input aria-label="Checkpoint title" name="title" placeholder="Commit message" maxLength={120} required />
-            <button className="workspace-action" disabled={busy}>Commit</button>
-          </form>
-          <label>Restore checkpoint<select value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
-            <option value="">Choose a checkpoint</option>{checkpoints.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 7)} · {item.title}</option>)}
-          </select></label>
-          <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore changes</button>
-          {project.repository_url?.startsWith("https://github.com/") && <form className="workspace-stack" onSubmit={publish}>
-            <label>Publish branch to GitHub<input type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="GitHub token with repository write access" minLength={10} maxLength={255} required /><small>The token is used for this push only and is not saved.</small></label>
+        {tab === "checkpoints" && <div className="workspace-checkpoints">
+          <section className="workspace-repo-section">
+            <h3>Create checkpoint</h3>
+            <form className="workspace-inline" onSubmit={saveCheckpoint}>
+              <input aria-label="Commit message" name="title" placeholder="Describe your changes" maxLength={120} required />
+              <button className="workspace-action" disabled={busy}>Commit</button>
+            </form>
+          </section>
+          <section className="workspace-repo-section">
+            <h3>Restore checkpoint</h3>
+            <select aria-label="Choose a checkpoint" value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
+              <option value="">Choose a checkpoint</option>{checkpoints.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 7)} · {item.title}</option>)}
+            </select>
+            <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore changes</button>
+          </section>
+          {project.repository_url?.startsWith("https://github.com/") && <form className="workspace-repo-section" onSubmit={publish}>
+            <h3>Publish to GitHub</h3>
+            <input aria-label="GitHub token" type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="Repository write token" minLength={10} maxLength={255} required />
+            <small>The token is used for this push only and is not saved.</small>
             <button className="workspace-action" disabled={busy || !githubToken}>{busy ? "Publishing…" : "Push checkpoint"}</button>
           </form>}
           {published && <a href={published.url} target="_blank" rel="noopener noreferrer">View {published.branch} on GitHub</a>}

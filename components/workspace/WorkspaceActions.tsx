@@ -2,8 +2,14 @@
 
 import { useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowUpRightIcon, BrowserIcon, FolderSimpleIcon, GithubLogoIcon, LightningIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, BrowserIcon, FolderSimpleIcon, GithubLogoIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Project } from "./api";
+
+function WorkspaceActionIcon({ size = 20 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <path d="M15.8 2.5 6.9 14.5h6.4l-1.2 11 9-13.8h-6.3l1-9.2Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
 
 const actions = {
   browser: { label: "Browser", description: "Open the repository website", icon: BrowserIcon },
@@ -99,13 +105,13 @@ export default function WorkspaceActions({
   return (
     <Dialog.Root>
       <Dialog.Trigger className={sidebar ? "workspace-shortcut workspace-actions-sidebar-trigger" : "workspace-icon workspace-actions-toggle"} title="Workspace actions" aria-label="Workspace actions">
-        <LightningIcon size={sidebar ? 20 : 17} aria-hidden="true" />{sidebar && <span>Workspace actions</span>}
+        <WorkspaceActionIcon size={sidebar ? 20 : 17} />{sidebar && <span>Workspace actions</span>}
       </Dialog.Trigger>
       <Dialog.Portal container={portal}>
         <Dialog.Backdrop className="workspace-source-backdrop" />
         <Dialog.Popup className="workspace-source-popup workspace-actions-popup">
           <div className="workspace-source-top">
-            <span className="workspace-actions-heading-icon"><LightningIcon size={18} weight="fill" aria-hidden="true" /></span>
+            <span className="workspace-actions-heading-icon"><WorkspaceActionIcon size={21} /></span>
             <div className="workspace-actions-heading"><Dialog.Title>Workspace actions</Dialog.Title><p>Tools for this project and thread</p></div>
             <Dialog.Close className="workspace-icon" aria-label="Close workspace actions"><XIcon size={16} /></Dialog.Close>
           </div>
@@ -126,7 +132,9 @@ export default function WorkspaceActions({
               </label>
               {!modelAvailable && <small>Select an available model to ask AI for a suggestion.</small>}
               <button className="workspace-action" disabled={!modelAvailable || Boolean(busy) || !request.trim()}>
+                <WorkspaceActionIcon size={15} />
                 {busy === "suggest" ? "Asking AI…" : "Suggest action"}
+                <ArrowUpRightIcon size={14} aria-hidden="true" />
               </button>
             </form>
             {proposal && <div className="workspace-stack workspace-action-review">
