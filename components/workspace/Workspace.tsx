@@ -5,6 +5,7 @@ import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, BrainI
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
+import { ReasoningStream } from "./ReasoningStream";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { streamWorkspaceChat, workspaceRequest, type Agent, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
@@ -815,6 +816,7 @@ export default function Workspace() {
             {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-progress" role="status" aria-label="Assistant is working">
               <div className="workspace-progress-head">Working{pending[threadId] && sendingAt[threadId] ? ` for ${Math.max(0, Math.floor((workingNow - new Date(sendingAt[threadId]).getTime()) / 1000))}s` : ""}</div>
               <div className="workspace-progress-step"><BrainIcon size={17} aria-hidden="true" /><span>{streamingReply ? "Writing response" : "Thinking"}</span><span className="workspace-thinking-dots" aria-hidden="true"><i /><i /><i /></span></div>
+              <ReasoningStream key={threadId} content={streamingReply} />
             </div>}
             {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><MessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
