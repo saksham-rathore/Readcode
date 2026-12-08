@@ -413,7 +413,7 @@
 .workspace-message { min-width: 0; padding: 12px 14px; border-radius: 12px; }
 .workspace-message[data-role="user"] { justify-self: end; width: fit-content; max-width: 88%; border: 1px solid var(--workspace-line); background: var(--workspace-panel); }
 .workspace-message h2 { margin: 0 0 6px; font-size: 12px; font-weight: 550; }
-.workspace-message[data-role="assistant"] h2 { display: flex; align-items: center; gap: 5px; }
+.workspace-message[data-role="assistant"] > h2 { display: flex; align-items: center; gap: 5px; }
 .workspace-message div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .workspace-thinking { display: flex; width: fit-content; align-items: center; gap: 10px; color: var(--workspace-muted); font-size: 12px; }
 .workspace-thinking .bot-avatar--working { animation: workspace-thinking-float 1.8s ease-in-out infinite; }
@@ -767,17 +767,22 @@
   transition: color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 .workspace-message-copy:hover { color: var(--workspace-ink); transform: translateY(-1px); box-shadow: inset 0 0 0 1px light-dark(#c8c8cd, #62626a), 0 4px 9px #0000001c; }
-.workspace-markdown { overflow-x: auto; white-space: normal !important; overflow-wrap: anywhere; }
-.workspace-markdown :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 10px; }
+.workspace-markdown { overflow-x: visible; white-space: normal !important; overflow-wrap: anywhere; }
+.workspace-markdown :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 12px; }
 .workspace-markdown > :last-child { margin-bottom: 0; }
 .workspace-markdown :is(ul, ol) { padding-left: 20px; }
-.workspace-markdown li + li { margin-top: 3px; }
-.workspace-markdown > ol:has(> li > code) { margin-top: 22px; margin-bottom: 12px; }
-.workspace-markdown ol > li:has(> code) { font-size: 18px; line-height: 1.45; font-weight: 650; }
-.workspace-markdown ol > li:has(> p:first-child > code)::marker { font-size: 18px; font-weight: 650; }
-.workspace-markdown ol > li > p:first-child:has(> code) { margin-bottom: 12px; font-size: 18px; line-height: 1.45; font-weight: 650; }
-.workspace-markdown ol > li > code,
-.workspace-markdown ol > li > p:first-child > code { padding: 4px 7px; border-radius: 6px; font-size: .9em; font-weight: 550; }
+.workspace-markdown ul { list-style-type: disc; }
+.workspace-markdown ol { list-style-type: decimal; }
+.workspace-markdown > :is(ul, ol) { padding-left: 0; list-style-position: outside; }
+.workspace-markdown :is(ul, ol) > li::marker { color: var(--workspace-muted); font-weight: 500; }
+.workspace-markdown li + li { margin-top: 8px; }
+.workspace-markdown li > p { margin-bottom: 6px; }
+.workspace-markdown li > p:last-child { margin-bottom: 0; }
+.workspace-markdown :is(h1, h2, h3) { margin: 20px 0 8px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; }
+.workspace-markdown > :is(h1, h2, h3):first-child { margin-top: 0; }
+.workspace-markdown h1 { font-size: 20px; }
+.workspace-markdown h2 { font-size: 17px; }
+.workspace-markdown h3 { font-size: 15px; }
 .workspace-markdown table { width: 100%; min-width: 330px; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .workspace-markdown :is(th, td) { min-width: 80px; padding: 8px 14px 8px 0; border: 0; text-align: left; vertical-align: top; }
 .workspace-markdown th { font-weight: 600; }
@@ -1207,7 +1212,7 @@
   .workspace-message-edit textarea, .workspace-message-edit-footer button { transition: none; }
   .workspace-message-edit-panel { animation: none; }
 }
-.workspace-progress { display: grid; width: 100%; margin-bottom: 14px; color: var(--workspace-muted); }
+.workspace-progress { display: block; width: 100%; margin-bottom: 12px; color: var(--workspace-muted); }
 .workspace-progress {
   --think-hold: 2000ms;
   --think-swap: 150ms;
@@ -1219,10 +1224,21 @@
   --think-highlight: var(--workspace-ink);
   --think-ease: ease-in-out;
 }
-.workspace-progress-head { padding: 0 0 14px; box-shadow: 0 1px 0 light-dark(#e9e9ec, #36363a); font: 450 13px/1.5 var(--font-geist), sans-serif; }
-.workspace-progress-step { display: flex; align-items: center; gap: 10px; min-height: 35px; padding-top: 10px; font: 450 13px/1.5 var(--font-geist), sans-serif; }
-.workspace-progress-step > svg { flex: none; }
-.workspace-progress-step .workspace-thinking-dots { margin-left: 2px; }
+.workspace-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 0 0 8px; border-bottom: 1px solid var(--workspace-line); font: 450 13px/1.5 var(--font-geist), sans-serif; cursor: pointer; list-style: none; }
+.workspace-progress-head::-webkit-details-marker { display: none; }
+.workspace-progress-title { display: inline-flex; align-items: center; gap: 7px; }
+.workspace-progress-chevron { flex: none; transition: transform 150ms ease-in-out; }
+.workspace-progress[open] .workspace-progress-chevron { transform: rotate(180deg); }
+.workspace-progress:not([open]) > .workspace-progress-body { display: none; }
+.workspace-progress-body { padding: 10px 0 6px; }
+.workspace-progress-step { min-height: 30px; font: 450 13px/1.5 var(--font-geist), sans-serif; }
+.workspace-progress-steps { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font: 450 12px/1.4 var(--font-geist), sans-serif; }
+.workspace-progress-steps li { display: flex; align-items: center; gap: 9px; }
+.workspace-progress-steps li[data-complete="false"] { color: var(--workspace-muted); }
+.workspace-progress-index { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border: 1px solid var(--workspace-line); border-radius: 50%; font-size: 10px; }
+.workspace-progress-steps li[data-complete="true"] .workspace-progress-index { border-color: var(--workspace-success); color: var(--workspace-success); }
+.workspace-progress-body .workspace-reason { margin-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .workspace-progress-chevron { transition: none; } }
 .t-think { position: relative; display: inline-block; text-align: left; }
 .t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
 .t-think-text {

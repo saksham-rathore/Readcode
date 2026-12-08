@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, BrainIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
-import { ReasoningStream } from "./ReasoningStream";
+import { ResponseProgress } from "./ResponseProgress";
 import { StreamingMessageContent } from "./StreamingMessageContent";
-import { ThinkingStates } from "./ThinkingStates";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { streamWorkspaceChat, workspaceRequest, type Agent, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
@@ -129,6 +128,7 @@ export default function Workspace() {
   const [sendingAt, setSendingAt] = useState<Record<string, string>>({});
   const [streamingReplies, setStreamingReplies] = useState<Record<string, string>>({});
   const [workingNow, setWorkingNow] = useState(0);
+  const [workDurations, setWorkDurations] = useState<Record<string, number>>({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [copiedLinkId, setCopiedLinkId] = useState("");
   const [editingMessageId, setEditingMessageId] = useState("");
@@ -189,6 +189,18 @@ export default function Workspace() {
   const editingMessage = history?.messages.find(item => item.id === editingMessageId && item.role === "user");
   const threadPending = pending[threadId];
   const streamingReply = streamingReplies[threadId] ?? "";
+  useEffect(() => {
+    if (!history) return;
+    const loaded: Record<string, number> = {};
+    for (const message of history.messages) {
+      if (message.role !== "assistant") continue;
+      try {
+        const stored = Number(localStorage.getItem(`readcode.workDuration.${message.id}`));
+        if (Number.isFinite(stored) && stored > 0) loaded[message.id] = stored;
+      } catch { /* Storage is optional. */ }
+    }
+    if (Object.keys(loaded).length) setWorkDurations(current => ({ ...current, ...loaded }));
+  }, [history]);
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
   const agentId = thread?.agent_id ?? draftAgent;
@@ -630,7 +642,8 @@ export default function Workspace() {
       }
       setPending(items => ({ ...items, [id]: true }));
       setSendingPrompt(items => ({ ...items, [id]: text }));
-      setSendingAt(items => ({ ...items, [id]: new Date().toISOString() }));
+      const startedAt = Date.now();
+      setSendingAt(items => ({ ...items, [id]: new Date(startedAt).toISOString() }));
       const activeId = id;
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
       await streamWorkspaceChat({ conversation_id: activeId, prompt: text }, chunk => {
@@ -641,6 +654,12 @@ export default function Workspace() {
       setRepoRefresh(value => value + 1);
       setDrafts(items => ({ ...items, [id]: "" }));
       const result = await workspaceRequest<History>(`threads/${id}`);
+      const lastReply = [...result.messages].reverse().find(message => message.role === "assistant");
+      if (lastReply) {
+        const duration = Date.now() - startedAt;
+        setWorkDurations(items => ({ ...items, [lastReply.id]: duration }));
+        try { localStorage.setItem(`readcode.workDuration.${lastReply.id}`, String(duration)); } catch { /* Storage is optional. */ }
+      }
       setSendingPrompt(items => ({ ...items, [id]: "" }));
       setStreamingReplies(items => ({ ...items, [id]: "" }));
       setHistories(items => ({ ...items, [id]: result }));
@@ -806,6 +825,7 @@ export default function Workspace() {
                   </div>
                 </div>
               ) : <div className="workspace-assistant-message" key={message.id}>
+                {workDurations[message.id] > 0 && <ResponseProgress active={false} writing={false} elapsedMs={workDurations[message.id]} />}
                 <article id={`message-${message.id}`} className="workspace-message" data-role="assistant" aria-label="Readcode response"><MessageContent content={message.content} /></article>
                 <div className="workspace-assistant-meta">
                   <button type="button" aria-label={copiedMessageId === message.id ? "Copied response" : "Copy response"} title={copiedMessageId === message.id ? "Copied" : "Copy response"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={14} /> : <CopyIcon size={14} />}</button>
@@ -815,11 +835,7 @@ export default function Workspace() {
                 </div>
               </div>)}
             {pending[threadId] && sendingPrompt[threadId] && <><article className="workspace-message workspace-message-pending" data-role="user" aria-label="Your message"><div className="workspace-message-text">{sendingPrompt[threadId]}</div></article><div className="workspace-user-meta"><time dateTime={sendingAt[threadId]}>{messageTime(sendingAt[threadId])}</time></div></>}
-            {(pending[threadId] || remoteRuns.includes(threadId)) && <div className="workspace-progress">
-              <div className="workspace-progress-head">Working{pending[threadId] && sendingAt[threadId] ? ` for ${Math.max(0, Math.floor((workingNow - new Date(sendingAt[threadId]).getTime()) / 1000))}s` : ""}</div>
-              <div className="workspace-progress-step"><BrainIcon size={17} aria-hidden="true" /><ThinkingStates writing={Boolean(streamingReply)} /></div>
-              <ReasoningStream key={threadId} content={streamingReply} />
-            </div>}
+            {(pending[threadId] || remoteRuns.includes(threadId)) && <ResponseProgress active writing={Boolean(streamingReply)} elapsedMs={sendingAt[threadId] ? workingNow - new Date(sendingAt[threadId]).getTime() : 0} content={streamingReply} />}
             {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><StreamingMessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
           {editingMessage && <aside ref={editPanel} className="workspace-message-edit-panel" role="dialog" aria-label="Edit message" aria-modal="false" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setEditingMessageId(""); } }}>
