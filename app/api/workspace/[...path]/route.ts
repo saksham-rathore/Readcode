@@ -52,13 +52,31 @@ async function proxy(request: NextRequest, context: RouteContext<"/api/workspace
         void reader.cancel().catch(() => {});
       }
     }
+    const upstreamStop = new AbortController();
     const result = await fetch(upstream, {
       method: request.method,
       headers: { ...session, ...(writing && { "Content-Type": "application/json" }) },
-      body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(action.startsWith("chat") ? 180_000 : 105_000),
+      body, cache: "no-store", redirect: "error",
+      signal: AbortSignal.any([request.signal, upstreamStop.signal, AbortSignal.timeout(action.startsWith("chat") ? 180_000 : 105_000)]),
     });
     if (action === "chat/stream" && result.ok && result.body) {
-      return new Response(result.body, {
+      const reader = result.body.getReader();
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) controller.close();
+            else controller.enqueue(value);
+          } catch (reason) {
+            controller.error(reason);
+          }
+        },
+        cancel() {
+          upstreamStop.abort();
+          void reader.cancel().catch(() => {});
+        },
+      });
+      return new Response(stream, {
         status: result.status,
         headers: { ...noStore, "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" },
       });

@@ -159,8 +159,8 @@ class Repository:
             try:
                 info = target.lstat()
             except FileNotFoundError:
-                if create and index == len(parts) - 1:
-                    return target
+                if create:
+                    continue
                 raise HTTPException(404, "File or parent folder not found.") from None
             if os.path.samestat(info, (root / ".git").lstat()):
                 raise HTTPException(422, "Git metadata is outside the file editor.")
@@ -188,6 +188,7 @@ class Repository:
             target = self.file_path(name, create=True)
             if (self.read_file(name)["content"] if target.exists() else None) != expected:
                 raise HTTPException(409, "The file changed. Reopen it before saving.")
+            target.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(dir=target.parent, prefix=".readcode-", delete=False) as temporary:
                 temporary.write(data)
             staging = Path(temporary.name)

@@ -21,11 +21,11 @@ export const hero = {
 };
 
 export const features = [
-  { title: "Keep projects organized", body: "Create and list project workspaces through the current API. Repository connection and file indexing are planned next." },
+  { title: "Keep projects organized", body: "Import a folder or connect a repository, then keep each coding task in its own thread worktree." },
   { title: "Ask about your code", body: "Send a coding question to the configured AI provider and keep the exchange in a project conversation." },
-  { title: "Plan before changing", body: "Work through an idea in plain language and review a suggested approach before implementation tools are added." },
+  { title: "Plan before changing", body: "Ask for a change in plain language, then inspect the files and diff the agent changed." },
   { title: "One thread per task", body: "Keep questions about a feature together so the project discussion is easier to follow." },
-  { title: "Stay in control", body: "The current prototype returns assistant text. File edits, terminal runs, and approval cards are planned capabilities." },
+  { title: "Stay in control", body: "Review changes in a thread worktree and save a checkpoint when the edit is ready." },
   { title: "Build on a scalable API", body: "The Python backend uses PostgreSQL and can use Redis for rate limiting as the product grows." },
 ];
 
@@ -34,7 +34,7 @@ export const models = ["OpenAI-compatible API", "Configurable model", "Custom AP
 export const steps = [
   { title: "Create a project", body: "Add a project workspace through the Python API." },
   { title: "Ask a coding question", body: "Send a prompt to the model provider configured on the backend." },
-  { title: "Review the answer", body: "Use the response to plan your next step. Direct file edits are not connected yet." },
+  { title: "Review the changes", body: "Inspect the files and diff after the coding agent edits your thread worktree." },
 ];
 
 export const plans = [

@@ -180,6 +180,7 @@ export default function Workspace() {
   const threadSearch = useRef<HTMLInputElement>(null);
   const shell = useRef<HTMLElement>(null);
   const createdThreadId = useRef("");
+  const chatControllers = useRef<Record<string, AbortController>>({});
   const speech = useRef<SpeechCapture | null>(null);
 
   const project = projects.find(item => item.id === projectId);
@@ -645,10 +646,12 @@ export default function Workspace() {
       const startedAt = Date.now();
       setSendingAt(items => ({ ...items, [id]: new Date(startedAt).toISOString() }));
       const activeId = id;
+      const controller = new AbortController();
+      chatControllers.current[activeId] = controller;
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
       await streamWorkspaceChat({ conversation_id: activeId, prompt: text }, chunk => {
         setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
-      });
+      }, controller.signal);
       setRemoteRuns(items => items.filter(item => item !== activeId));
       window.dispatchEvent(new Event("readcode:usage-updated"));
       setRepoRefresh(value => value + 1);
@@ -664,8 +667,13 @@ export default function Workspace() {
       setStreamingReplies(items => ({ ...items, [id]: "" }));
       setHistories(items => ({ ...items, [id]: result }));
     } catch (error) {
-      setChatErrors(items => ({ ...items, [id || draftId]: (error as Error).message }));
+      if ((error as Error).name !== "AbortError") {
+        setChatErrors(items => ({ ...items, [id || draftId]: (error as Error).message }));
+      } else {
+        setRepoRefresh(value => value + 1);
+      }
     } finally {
+      if (id) delete chatControllers.current[id];
       if (id) setPending(items => ({ ...items, [id]: false }));
       if (id) setSendingPrompt(items => ({ ...items, [id]: "" }));
       if (id) setSendingAt(items => ({ ...items, [id]: "" }));
@@ -884,7 +892,9 @@ export default function Workspace() {
                 }} />
                 {listening && <span className="workspace-listening" role="status">Listening…</span>}
                 <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Stop listening" : "Speak your message"} disabled={!project || creatingThread || Boolean(pending[threadId])} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} weight="bold" />}</button>
-                <button className="workspace-send" aria-label="Send message" title="Send message" disabled={!canSend}><ArrowUpIcon size={17} weight="bold" /></button>
+                <button className="workspace-send" type={threadPending ? "button" : "submit"} aria-label={threadPending ? "Stop agent thinking" : "Send message"} title={threadPending ? "Stop agent thinking" : "Send message"} disabled={!threadPending && !canSend} onClick={threadPending ? () => chatControllers.current[threadId]?.abort() : undefined}>
+                  <span className="t-icon-swap" data-state={threadPending ? "b" : "a"} aria-hidden="true"><span className="t-icon" data-icon="a"><ArrowUpIcon size={17} weight="bold" /></span><span className="t-icon" data-icon="b"><StopIcon size={16} weight="fill" /></span></span>
+                </button>
               </div>
             </div>
           </form>

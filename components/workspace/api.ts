@@ -30,11 +30,12 @@ export async function workspaceRequest<T>(path: string, data?: object, signal?: 
   return result as T;
 }
 
-export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string }, onDelta: (text: string) => void): Promise<void> {
+export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string }, onDelta: (text: string) => void, signal?: AbortSignal): Promise<void> {
   const response = await fetch("/api/workspace/chat/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
+    signal,
   });
   if (response.status === 401) {
     window.location.replace("/sign-in");

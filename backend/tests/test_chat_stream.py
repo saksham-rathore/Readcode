@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -10,10 +12,73 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 import app.main as main_module
 from app.database import Base, get_session
 from app.model_providers import Model
-from app.models import Conversation, Message, ModelUsage
+from app.models import Conversation, Message, ModelUsage, Project
+from app.repository import Repository
 
 
 class ChatStreamTests(unittest.IsolatedAsyncioTestCase):
+    async def test_project_chat_writes_to_thread_worktree(self):
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        async with sessions() as db:
+            project = Project(owner_id="stream-test", name="Store")
+            db.add(project)
+            await db.flush()
+            conversation = Conversation(owner_id="stream-test", project_id=project.id, title="Checkout")
+            db.add(conversation)
+            await db.commit()
+            project_id, conversation_id = project.id, conversation.id
+
+        calls = []
+
+        def provider_response(request):
+            calls.append(json.loads(request.content))
+            if len(calls) == 1:
+                message = {"role": "assistant", "content": None, "tool_calls": [{
+                    "id": "create_checkout", "type": "function", "function": {
+                        "name": "write_file", "arguments": json.dumps({
+                            "path": "src/app/checkout/page.tsx", "content": "export default function Checkout() { return null }\n", "expected": None,
+                        }),
+                    },
+                }]}
+            else:
+                message = {"role": "assistant", "content": "Created src/app/checkout/page.tsx."}
+            return httpx.Response(200, json={"choices": [{"message": message}]})
+
+        provider = httpx.AsyncClient(transport=httpx.MockTransport(provider_response))
+        model = Model("OpenAI", "test-model", "https://example.test/v1", SecretStr("test"))
+
+        async def session_override():
+            async with sessions() as db:
+                yield db
+
+        main_module.app.dependency_overrides[get_session] = session_override
+        main_module.app.state.redis = None
+        main_module.app.state.http = provider
+        try:
+            with tempfile.TemporaryDirectory() as directory, patch(
+                "app.repository.get_settings", return_value=SimpleNamespace(workspace_dir=directory),
+            ), patch.object(main_module, "SessionLocal", sessions), patch.object(
+                main_module, "require_agent", AsyncMock(return_value=model),
+            ):
+                repo = Repository(project_id, conversation_id)
+                repo.initialize({"src/app/page.tsx": b"export default function Home() { return null }\n"})
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_module.app), base_url="http://localhost") as client:
+                    response = await client.post("/v1/chat/stream", headers={"X-User-ID": "stream-test"}, json={
+                        "conversation_id": conversation_id, "prompt": "Create a checkout page",
+                    })
+                self.assertEqual([json.loads(line)["type"] for line in response.text.splitlines()], ["delta", "done"])
+                self.assertIn("Checkout", repo.read_file("src/app/checkout/page.tsx")["content"])
+                async with sessions() as db:
+                    messages = (await db.scalars(select(Message).order_by(Message.created_at))).all()
+                self.assertEqual([message.role for message in messages], ["user", "assistant"])
+        finally:
+            main_module.app.dependency_overrides.clear()
+            await provider.aclose()
+            await engine.dispose()
+
     async def test_stream_saves_reply_and_token_usage(self):
         engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         async with engine.begin() as connection:

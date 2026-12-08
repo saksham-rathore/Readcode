@@ -553,6 +553,41 @@
 .workspace-shell[data-theme="dark"] .workspace-provider-heading-icon img { filter: grayscale(1) brightness(0) invert(1); opacity: .66; }
 .workspace-send { width: 35px; height: 35px; border-radius: 50%; background: var(--workspace-ink); color: var(--workspace-surface); }
 .workspace-send:disabled { background: var(--workspace-hover); color: var(--workspace-muted); opacity: 1; }
+:root {
+  --icon-swap-dur: 250ms;
+  --icon-swap-blur: 2px;
+  --icon-swap-start-scale: 0.25;
+  --icon-swap-ease: ease-in-out;
+}
+.t-icon-swap {
+  position: relative;
+  display: inline-grid;
+}
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity   var(--icon-swap-dur) var(--icon-swap-ease),
+    filter    var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+  /* No will-change: it would freeze each icon's raster at its 0.25 start
+     scale, so a large icon scales up blurry and pixelated. */
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="a"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="b"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1);
+}
+.t-icon-swap[data-state="a"] .t-icon[data-icon="b"],
+.t-icon-swap[data-state="b"] .t-icon[data-icon="a"] {
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-icon-swap .t-icon { transition: none !important; }
+}
 
 .workspace-repo-slot { position: absolute; z-index: 2; top: 13px; right: 19px; width: min(307px, calc(100% - 38px)); max-height: calc(100% - 32px); overflow: auto; border: 1px solid var(--workspace-line); border-radius: 18px; background: var(--workspace-panel); }
 .workspace-guide { position: absolute; top: 12px; right: 12px; bottom: 12px; width: 306px; overflow: auto; padding: 19px 16px; border: 1px solid light-dark(#e8e8ec, #34343a); border-radius: 19px; background: var(--workspace-surface); box-shadow: 0 2px 6px #0000000a, 0 16px 36px -20px #28223930; }
@@ -773,7 +808,7 @@
 .workspace-markdown :is(ul, ol) { padding-left: 20px; }
 .workspace-markdown ul { list-style-type: disc; }
 .workspace-markdown ol { list-style-type: decimal; }
-.workspace-markdown > :is(ul, ol) { padding-left: 0; list-style-position: outside; }
+.workspace-markdown > :is(ul, ol) { padding-left: 24px; list-style-position: outside; }
 .workspace-markdown :is(ul, ol) > li::marker { color: var(--workspace-muted); font-weight: 500; }
 .workspace-markdown li + li { margin-top: 8px; }
 .workspace-markdown li > p { margin-bottom: 6px; }

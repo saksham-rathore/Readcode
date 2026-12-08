@@ -60,7 +60,7 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
       });
     load.catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); });
     return () => controller.abort();
-  }, [diffAttempt, tab, thread, worktree?.ready]);
+  }, [diffAttempt, tab, thread, worktree?.ready, refreshKey]);
 
   async function run(operation: () => Promise<void>) {
     if (busy) return;
