@@ -1105,6 +1105,29 @@
   color: var(--workspace-ink);
   font-weight: 450;
 }
+.workspace-message-streaming {
+  --stage-bg: var(--workspace-chrome);
+  --stage-fg: var(--workspace-ink);
+  --stage-muted: var(--workspace-muted);
+  --stage-border: var(--workspace-line);
+  --stage-surface: var(--workspace-surface);
+  --stage-accent: var(--workspace-focus);
+  --stage-on-accent: var(--workspace-surface);
+  --stream-gap: 60ms;
+  --stream-fade: 350ms;
+  --stream-blur: 1px;
+  --stream-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--stage-fg);
+}
+.workspace-message-streaming .t-stream-w {
+  opacity: 0;
+  filter: blur(var(--stream-blur));
+  transition: opacity var(--stream-fade) var(--stream-ease), filter var(--stream-fade) var(--stream-ease);
+}
+.workspace-message-streaming .t-stream-w.is-in { opacity: 1; filter: blur(0); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-message-streaming .t-stream-w { transition: none !important; filter: none !important; opacity: 1 !important; }
+}
 .workspace-user-meta {
   display: flex;
   justify-self: end;

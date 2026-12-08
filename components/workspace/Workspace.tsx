@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ReasoningStream } from "./ReasoningStream";
+import { StreamingMessageContent } from "./StreamingMessageContent";
 import { ThinkingStates } from "./ThinkingStates";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { streamWorkspaceChat, workspaceRequest, type Agent, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
@@ -819,7 +820,7 @@ export default function Workspace() {
               <div className="workspace-progress-step"><BrainIcon size={17} aria-hidden="true" /><ThinkingStates writing={Boolean(streamingReply)} /></div>
               <ReasoningStream key={threadId} content={streamingReply} />
             </div>}
-            {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><MessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
+            {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><StreamingMessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
           {editingMessage && <aside ref={editPanel} className="workspace-message-edit-panel" role="dialog" aria-label="Edit message" aria-modal="false" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setEditingMessageId(""); } }}>
             <form className="workspace-message-edit" onSubmit={event => { event.preventDefault(); void saveEditedMessage(editingMessage); }}>
