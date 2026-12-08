@@ -18,6 +18,25 @@
   --account-muted: var(--color-3);
   --account-hover: color-mix(in srgb, var(--color-6) 90%, var(--color-5));
   --account-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+  --shake-ease: cubic-bezier(.22, 1, .36, 1);
+  --revert-hold: 3000ms;
+  --revert-dur: 280ms;
+  --clear-dur: 1000ms;
+  --clear-out-dur: 400ms;
+  --clear-in-dur: 400ms;
+  --clear-out-fly: 12px;
+  --clear-in-fly: 12px;
+  --clear-out-ease: cubic-bezier(.22, 1, .36, 1);
+  --clear-in-ease: cubic-bezier(.22, 1, .36, 1);
+  --clear-blur: 2px;
+  --glow-delay: 50ms;
+  --glow-peak-at: .15;
+  --glow-opacity: .42;
+  --glow-spread: 1.5;
   display: grid;
   grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
   gap: 12px;
@@ -112,26 +131,107 @@
 .account-form { display: grid; gap: 8px; }
 .account-form label { font-size: 14px; font-weight: 500; }
 .account-form label:not(:first-child) { margin-top: 6px; }
-.account-input { position: relative; }
+.account-input { position: relative; overflow: hidden; border: 1px solid transparent; border-radius: 14px; background: var(--color-6); }
 .account-input-icon { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--color-2); pointer-events: none; }
 .account-form input {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   padding: 10px 14px;
   border: 0;
   border-radius: 14px;
-  background: var(--color-6);
+  background: transparent;
   color: var(--account-ink);
   font: 450 16px/1.4 var(--font-body);
 }
 .account-form input::placeholder { color: var(--color-2); }
-.account-form input[type="email"] { padding-left: 42px; }
-.account-form input[name="password"] { padding-right: 48px; }
+.account-form input[type="email"] { padding-left: 42px; padding-right: 48px; }
+.account-form input[name="password"] { padding-right: 88px; }
+.t-clear-mirror, .t-clear-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 48px 0 14px;
+  color: var(--account-ink);
+  font: 450 16px/1.4 var(--font-body);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.account-input:has(input[type="email"]) :is(.t-clear-mirror, .t-clear-placeholder) { padding-left: 42px; }
+.account-password-field :is(.t-clear-mirror, .t-clear-placeholder) { padding-right: 88px; }
+.t-clear-mirror, .t-clear-placeholder { opacity: 0; }
+.t-clear-placeholder { color: var(--color-2); }
+.t-clear.is-clearing > input { -webkit-text-fill-color: transparent; }
+.t-clear.is-clearing > input::placeholder { opacity: 0; }
+.t-clear-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.t-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  z-index: 4;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-2);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateY(-50%);
+  transition: opacity 150ms ease-out, background-color 150ms ease-out, visibility 0s linear 150ms;
+}
+.t-clear.has-value .t-clear-btn { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 150ms ease-out, background-color 150ms ease-out, visibility 0s; }
+.t-clear-btn:hover { background: var(--account-hover); }
+.account-password-field .t-clear-btn { right: 46px; }
+.dark .t-clear-glow { mix-blend-mode: screen; }
+@media (prefers-reduced-motion: reduce) { .t-clear-glow { opacity: 0 !important; } }
+.t-input-wrap { display: grid; }
+.t-input { transition: border-color 150ms ease-out; will-change: transform; }
+.t-input.is-error { border-color: #c84359; transition: border-color var(--revert-dur) ease-out; }
+.t-error-msg {
+  min-height: 17px;
+  margin: 2px 0 0;
+  color: #ae3049;
+  font-size: 12px;
+  line-height: 17px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--revert-dur) ease-out, visibility 0s linear var(--revert-dur);
+}
+.t-input-wrap.is-error .t-error-msg {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--revert-dur) ease-out, visibility 0s linear 0s;
+}
+.t-input.is-shaking { animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear; }
+@keyframes t-input-shake {
+  0% { transform: translateX(0); animation-timing-function: var(--shake-ease); }
+  28.57% { transform: translateX(var(--shake-distance)); animation-timing-function: var(--shake-ease); }
+  57.14% { transform: translateX(calc(var(--shake-distance) * -1)); animation-timing-function: var(--shake-ease); }
+  78.57% { transform: translateX(var(--shake-overshoot)); animation-timing-function: var(--shake-ease); }
+  100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-input { animation: none !important; transform: none !important; }
+}
 .account-password-toggle {
   position: absolute;
   inset: 2px 2px 2px auto;
   display: grid;
   width: 44px;
+  z-index: 4;
   place-items: center;
   border: 0;
   border-radius: 10px;

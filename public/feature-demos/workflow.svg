@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" role="img" aria-labelledby="title desc">
+  <title id="title">Project workflow</title>
+  <desc id="desc">A project thread shows a pending filter change, then a checkpoint is saved.</desc>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#dbe6f0" stroke-width="1"/></pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#233b58" flood-opacity=".13"/></filter>
+  </defs>
+  <style>
+    text{font-family:Arial,sans-serif;fill:#202733} .muted{fill:#768395} .tiny{font-size:11px} .small{font-size:12px} .label{font-size:14px;font-weight:700}
+    .cursor{opacity:0;animation:cursor 12s ease-in-out infinite;transform-origin:408px 256px}.click{animation:click 12s ease-in-out infinite;transform-origin:408px 256px}.saved{opacity:0;animation:saved 12s ease-in-out infinite}.save-label{animation:save-label 12s ease-in-out infinite}.row{animation:row 12s ease-in-out infinite}.removed{fill:#ae5565}.added{fill:#24865c}
+    @keyframes cursor{0%,22%{opacity:0;transform:translate(30px,27px)}32%,70%{opacity:1;transform:translate(0,0)}84%,100%{opacity:0;transform:translate(30px,27px)}}
+    @keyframes click{0%,31%,38%,100%{transform:scale(1)}35%{transform:scale(.82)}}
+    @keyframes saved{0%,38%{opacity:0;transform:translateY(5px)}47%,83%{opacity:1;transform:translateY(0)}95%,100%{opacity:0}}
+    @keyframes save-label{0%,38%,95%,100%{opacity:1}47%,83%{opacity:0}}
+    @keyframes row{0%,38%{fill:#eef3f8}47%,83%{fill:#e5f8ef}95%,100%{fill:#eef3f8}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}.saved{opacity:1}.save-label{opacity:0}.cursor{display:none}}
+  </style>
+  <rect width="520" height="340" fill="#edf5fc"/><rect width="520" height="340" fill="url(#grid)"/>
+  <g filter="url(#shadow)"><rect x="32" y="30" width="456" height="290" rx="17" fill="#fff"/></g>
+  <path d="M32 47a17 17 0 0 1 17-17h422a17 17 0 0 1 17 17v22H32z" fill="#f7f9fc"/><path d="M32 69h456" stroke="#e5eaf0"/>
+  <circle cx="52" cy="50" r="4" fill="#ed7777"/><circle cx="66" cy="50" r="4" fill="#e8bd62"/><circle cx="80" cy="50" r="4" fill="#79c99c"/>
+  <text x="203" y="54" class="tiny muted">readcode / activity-app</text>
+  <path d="M156 69v251" stroke="#e5eaf0"/><path d="M33 69h123v251H49a16 16 0 0 1-16-16V69z" fill="#f8fafc"/>
+  <text x="50" y="99" class="tiny muted">PROJECT</text><text x="50" y="124" class="small">activity-app</text>
+  <rect x="42" y="146" width="105" height="32" rx="8" fill="#e8f0ff"/><circle cx="57" cy="162" r="5" fill="#5684e7"/><text x="69" y="166" class="tiny">Pending filter</text>
+  <circle cx="57" cy="198" r="5" fill="#d6dfe9"/><rect x="69" y="194" width="62" height="7" rx="3.5" fill="#d7e0e9"/>
+  <circle cx="57" cy="225" r="5" fill="#d6dfe9"/><rect x="69" y="221" width="45" height="7" rx="3.5" fill="#d7e0e9"/>
+  <text x="178" y="102" class="label">Pending filter</text><text x="178" y="123" class="tiny muted">Builder · activity-app</text>
+  <rect x="178" y="143" width="285" height="45" rx="10" fill="#f1f4f8"/><text x="191" y="163" class="small">Show only requests awaiting approval.</text><text x="191" y="179" class="tiny muted">Keep the full list one click away.</text>
+  <rect x="178" y="201" width="285" height="61" rx="10" fill="#fbfcfd" stroke="#e4e9ef"/><text x="191" y="221" class="tiny muted">app/feed.tsx</text><text x="191" y="240" class="small removed">− all requests</text><text x="319" y="240" class="small added">+ pending requests</text>
+  <rect x="178" y="275" width="285" height="31" rx="8" fill="#eef3f8" class="row"/>
+  <text x="190" y="295" class="tiny muted">Checkpoint</text>
+  <rect x="362" y="278" width="91" height="25" rx="7" fill="#252c36"/><text x="375" y="295" class="tiny save-label" style="fill:#fff">Save version</text><text x="383" y="295" class="tiny saved" style="fill:#fff">Saved ✓</text>
+  <g class="cursor click"><path d="M408 256v22l5-5 4 9 4-2-4-9 7-1z" fill="#fff" stroke="#202733" stroke-width="1.5" stroke-linejoin="round"/></g>
+</svg>

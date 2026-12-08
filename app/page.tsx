@@ -352,15 +352,6 @@ const jobShapes: AgentShape[] = [
   "hexagon",
   "square",
 ];
-const placeShapes: Record<string, AgentShape> = {
-  Scout: "ghost",
-  Builder: "star",
-  Reviewer: "flower",
-  Readcode: "clover",
-  You: "square",
-  Planner: "hexagon",
-};
-
 function BotJobsShowcase() {
   return (
     <section className="bot-jobs wrap" aria-labelledby="bot-jobs-title">
@@ -481,49 +472,32 @@ function ManyBotsShowcase() {
 
 const workspacePlaces = [
   {
-    title: "in your projects",
-    body: "Keep each project, question, and next step together in one clear workspace.",
+    title: "your workflow",
+    body: "Keep the task, code change and checkpoint together in one project thread.",
     href: "#demo",
     action: "explore the workspace",
-    host: "Project workspace",
-    detail: "Your work stays in context",
-    status: "Ready",
-    tone: "blue",
-    updates: [
-      ["Scout", "Imported activity-app", "9:12"],
-      ["Builder", "Opened filter thread", "9:08"],
-      ["Reviewer", "Checked the changes", "8:45"],
-    ],
+    illustration: "/feature-demos/workflow.svg",
   },
   {
-    title: "in every conversation",
-    body: "Ask a coding question and keep the answer close to the work it belongs to.",
-    href: "#models",
-    action: "see how it works",
-    host: "Project conversation",
-    detail: "Pick up where you left off",
-    status: "Active",
-    tone: "green",
-    updates: [
-      ["Readcode", "Found the pending status", "9:14"],
-      ["You", "Which status needs approval?", "9:11"],
-      ["Readcode", "Explained the filter", "9:06"],
-    ],
-  },
-  {
-    title: "in the desktop notch",
-    body: "Follow model requests, review suggested actions and return to the same thread from the desktop notch.",
+    title: "the desktop notch",
+    body: "See a model request and approve a suggested action without leaving your work.",
     href: "#faq",
     action: "read the details",
-    host: "Desktop activity",
-    detail: "You make the next move",
-    status: "Preview",
-    tone: "orange",
-    updates: [
-      ["Planner", "Requested a status check", "9:17"],
-      ["Scout", "Reviewed the action", "9:12"],
-      ["Readcode", "Git status check finished", "9:05"],
-    ],
+    illustration: "/feature-demos/notch.svg",
+  },
+  {
+    title: "custom agents",
+    body: "Add your provider, model and API key, then use that agent in your threads.",
+    href: "/workspace",
+    action: "open the workspace",
+    illustration: "/feature-demos/custom-agent.svg",
+  },
+  {
+    title: "pull request review",
+    body: "Inspect a linked diff, review comments and checks beside the task.",
+    href: "/workspace",
+    action: "review in context",
+    illustration: "/feature-demos/pull-request.svg",
   },
 ];
 
@@ -538,35 +512,10 @@ function WorkspacePlaces() {
         where your work lives.
       </h2>
       <div className="places-grid">
-        {workspacePlaces.map((place, index) => (
+        {workspacePlaces.map((place) => (
           <article className="place-card rv" key={place.title}>
             <div className="place-visual" aria-hidden="true">
-              <div className="place-activity">
-                {place.updates.map(([name, note, time], row) => (
-                  <div className="place-update" key={name + note}>
-                    <AgentAvatar
-                      type={placeShapes[name]}
-                      size={32}
-                      seed={(index * 3 + row) / 9}
-                    />
-                    <span className="place-update-copy">
-                      <b>{name}</b>
-                      <small>{note}</small>
-                    </span>
-                    <time>{time}</time>
-                  </div>
-                ))}
-                <div className="place-host">
-                  <span className="place-host-icon">▣</span>
-                  <span>
-                    <b>{place.host}</b>
-                    <small>{place.detail}</small>
-                  </span>
-                  <em className={`place-state ${place.tone}`}>
-                    {place.status}
-                  </em>
-                </div>
-              </div>
+              <img src={place.illustration} alt="" loading="lazy" />
             </div>
             <h3>{place.title}</h3>
             <p>{place.body}</p>

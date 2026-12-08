@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" role="img" aria-labelledby="title desc">
+  <title id="title">Desktop notch</title>
+  <desc id="desc">The desktop notch expands to show a suggested git status check, then records approval.</desc>
+  <defs><filter id="shadow" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="17" flood-color="#18263c" flood-opacity=".18"/></filter></defs>
+  <style>
+    text{font-family:Arial,sans-serif;fill:#202733}.tiny{font-size:11px}.small{font-size:12px}.muted{fill:#8995a4}
+    .expanded{opacity:0;animation:expand 12s ease-in-out infinite}.compact{animation:compact 12s ease-in-out infinite}.approved{opacity:0;animation:approved 12s ease-in-out infinite}.pending{animation:pending 12s ease-in-out infinite}.cursor{opacity:0;animation:cursor 12s ease-in-out infinite}.press{animation:press 12s ease-in-out infinite;transform-origin:366px 133px}
+    @keyframes expand{0%,16%{opacity:0;transform:translateY(-8px) scale(.88)}25%,82%{opacity:1;transform:translateY(0) scale(1)}91%,100%{opacity:0;transform:translateY(-8px) scale(.88)}}
+    @keyframes compact{0%,15%,92%,100%{opacity:1}25%,82%{opacity:0}}
+    @keyframes approved{0%,48%{opacity:0}56%,82%{opacity:1}91%,100%{opacity:0}}
+    @keyframes pending{0%,48%,91%,100%{opacity:1}56%,82%{opacity:0}}
+    @keyframes cursor{0%,34%{transform:translate(40px,38px);opacity:0}42%,67%{transform:translate(0,0);opacity:1}78%,100%{transform:translate(26px,20px);opacity:0}}
+    @keyframes press{0%,47%,53%,100%{transform:scale(1)}50%{transform:scale(.86)}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}.expanded,.approved{opacity:1}.compact,.pending,.cursor{opacity:0}}
+  </style>
+  <rect width="520" height="340" fill="#e7edf3"/><path d="M0 310c92-56 174-62 261-28 99 39 166 5 259-51v109H0z" fill="#dce9f4"/>
+  <g filter="url(#shadow)"><rect x="36" y="72" width="448" height="252" rx="16" fill="#fff"/></g>
+  <path d="M36 88a16 16 0 0 1 16-16h416a16 16 0 0 1 16 16v27H36z" fill="#f7f9fc"/><path d="M36 115h448" stroke="#e3e9f0"/>
+  <circle cx="57" cy="94" r="4" fill="#e57e7e"/><circle cx="71" cy="94" r="4" fill="#e5bd6f"/><circle cx="85" cy="94" r="4" fill="#79c69d"/>
+  <text x="60" y="149" class="small">Pending filter</text><rect x="60" y="165" width="98" height="8" rx="4" fill="#d9e1ea"/><rect x="60" y="183" width="75" height="8" rx="4" fill="#e5ebf0"/>
+  <path d="M190 115v209" stroke="#edf0f3"/><text x="213" y="150" class="small">Your thread</text><rect x="213" y="169" width="226" height="38" rx="10" fill="#f1f4f8"/><text x="227" y="193" class="small">Check the current git status.</text>
+  <rect x="213" y="220" width="226" height="73" rx="10" fill="#fbfcfd" stroke="#e5eaf0"/><text x="227" y="244" class="tiny muted">activity-app</text><rect x="227" y="257" width="154" height="7" rx="3.5" fill="#dce4ec"/><rect x="227" y="273" width="114" height="7" rx="3.5" fill="#e7ecf1"/>
+  <g class="compact"><rect x="197" y="17" width="126" height="37" rx="19" fill="#161a20"/><circle cx="220" cy="35" r="5" fill="#6f98ff"/><text x="234" y="39" class="tiny" style="fill:#fff">1 action waiting</text></g>
+  <g class="expanded" filter="url(#shadow)"><rect x="135" y="17" width="250" height="145" rx="22" fill="#161a20"/>
+    <circle cx="159" cy="43" r="6" fill="#6f98ff"/><text x="174" y="47" class="small" style="fill:#fff">Pending filter</text><text x="345" y="47" class="tiny" style="fill:#aab4c2">Readcode</text>
+    <text x="159" y="78" class="tiny" style="fill:#b7c0cb">Suggested action</text><text x="159" y="98" class="small" style="fill:#fff">Run git status check</text>
+    <rect x="159" y="116" width="97" height="29" rx="8" fill="#2c333d"/><text x="185" y="135" class="tiny" style="fill:#e4eaf0">Later</text>
+    <g class="press"><rect x="273" y="116" width="95" height="29" rx="8" fill="#dce8ff"/><text x="298" y="135" class="tiny pending">Approve</text><text x="302" y="135" class="tiny approved">Done ✓</text></g>
+  </g>
+  <g class="cursor"><path d="M366 133v21l5-5 4 9 4-2-4-9 7-1z" fill="#fff" stroke="#111820" stroke-width="1.5" stroke-linejoin="round"/></g>
+</svg>

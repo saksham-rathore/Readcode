@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -10,15 +10,18 @@ import {
   EyeSlashIcon,
   PictureInPictureIcon,
   WarningCircleIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 import Image from "next/image";
 import Link from "next/link";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ReadcodeLogo } from "@/components/ui";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
+import { clearWithDissolve } from "./input-clear-dissolve";
 import "./account-screen.css";
 
 type Account = { email: string };
+type CredentialField = "email" | "password";
 
 const socialProviders = [
   { id: "google", name: "Google", logo: "/auth/google.png" },
@@ -50,6 +53,11 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
   const [openingNotch, setOpeningNotch] = useState(false);
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState(() => oauthErrors.get(oauthError ?? "") ?? "");
+  const [errorField, setErrorField] = useState<CredentialField | "both" | null>(null);
+  const [fieldMessage, setFieldMessage] = useState("");
+  const fieldRefs = useRef<Record<CredentialField, HTMLDivElement | null>>({ email: null, password: null });
+  const revertTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearAnimations = useRef<Partial<Record<CredentialField, () => void>>>({});
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -70,12 +78,69 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
       .finally(() => {
         if (!controller.signal.aborted) setChecking(false);
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (revertTimer.current) clearTimeout(revertTimer.current);
+      for (const cancel of Object.values(clearAnimations.current)) cancel?.();
+    };
   }, []);
+
+  function syncFieldValue(field: CredentialField) {
+    const wrap = fieldRefs.current[field];
+    wrap?.classList.toggle("has-value", Boolean(wrap.querySelector("input")?.value));
+  }
+
+  function handleFieldInput(field: CredentialField) {
+    clearAnimations.current[field]?.();
+    clearAnimations.current[field] = undefined;
+    syncFieldValue(field);
+    clearInputError();
+  }
+
+  function clearField(field: CredentialField) {
+    const wrap = fieldRefs.current[field];
+    const input = wrap?.querySelector<HTMLInputElement>("input");
+    if (!wrap || !input?.value) return;
+    clearAnimations.current[field]?.();
+    const displayText = field === "password" ? "•".repeat(Math.min(input.value.length, 24)) : input.value;
+    clearInputError();
+    clearAnimations.current[field] = clearWithDissolve(wrap, input, displayText);
+    input.focus({ preventScroll: true });
+  }
+
+  function clearInputError() {
+    if (revertTimer.current) clearTimeout(revertTimer.current);
+    revertTimer.current = null;
+    setErrorField(null);
+    setFieldMessage("");
+    for (const input of Object.values(fieldRefs.current)) input?.classList.remove("is-shaking");
+  }
+
+  function showInputError(field: CredentialField | "both", detail: string) {
+    if (revertTimer.current) clearTimeout(revertTimer.current);
+    setErrorField(field);
+    setFieldMessage(detail);
+    const targets = field === "both" ? [fieldRefs.current.email, fieldRefs.current.password] : [fieldRefs.current[field]];
+    for (const input of targets) {
+      if (!input) continue;
+      input.classList.remove("is-shaking");
+      void input.offsetWidth;
+      input.classList.add("is-shaking");
+    }
+    const style = getComputedStyle(targets[0] ?? document.documentElement);
+    const ms = (token: string, fallback: number) => parseFloat(style.getPropertyValue(token)) || fallback;
+    const shakeMs = ms("--shake-dur-a", 80) * 2 + ms("--shake-dur-b", 60) * 2;
+    revertTimer.current = setTimeout(() => {
+      setErrorField(null);
+      setFieldMessage("");
+      revertTimer.current = null;
+    }, shakeMs + ms("--revert-hold", 3000));
+  }
 
   async function changeSession(method: "POST" | "DELETE", form?: FormData) {
     setPending(true);
     setMessage("");
+    clearInputError();
     try {
       const response = await fetch("/api/account", {
         method,
@@ -86,7 +151,11 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
       });
       const result = await response.json();
       if (!response.ok) {
-        setMessage(result.message ?? "Something went wrong. Try again in a moment.");
+        if (form && (response.status === 401 || response.status === 422)) {
+          showInputError("both", result.message ?? "Check your email and password.");
+        } else {
+          setMessage(result.message ?? "Something went wrong. Try again in a moment.");
+        }
         return;
       }
       setAccount(result.account);
@@ -184,25 +253,44 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
               <div className="account-divider">or</div>
               <form className="account-form" method="post" action="/api/account" onSubmit={submit}>
                 <label htmlFor="account-email">Email</label>
-                <div className="account-input">
-                  <EnvelopeSimpleIcon className="account-input-icon" size={19} aria-hidden="true" />
-                  <input type="email" id="account-email" name="email" autoComplete="username" placeholder="you@example.com" maxLength={254} required />
+                <div className={`t-input-wrap${errorField === "email" || errorField === "both" ? " is-error" : ""}`}>
+                  <div className={`account-input t-input t-clear${errorField === "email" || errorField === "both" ? " is-error" : ""}`} ref={(node) => { fieldRefs.current.email = node; }} onAnimationEnd={(event) => event.currentTarget.classList.remove("is-shaking")}>
+                    <EnvelopeSimpleIcon className="account-input-icon" size={19} aria-hidden="true" />
+                    <input type="email" id="account-email" name="email" autoComplete="username" placeholder="you@example.com" maxLength={254} required aria-invalid={errorField === "email" || errorField === "both"} aria-describedby={errorField === "email" ? "account-email-error" : errorField === "both" ? "account-password-error" : undefined} onInput={() => handleFieldInput("email")} onFocus={() => syncFieldValue("email")} onInvalid={(event) => { event.preventDefault(); showInputError("email", event.currentTarget.validity.valueMissing ? "Enter your email address." : "Enter a valid email address."); }} />
+                    <span className="t-clear-mirror" aria-hidden="true" />
+                    <span className="t-clear-placeholder" aria-hidden="true" />
+                    <span className="t-clear-glow" aria-hidden="true" />
+                    <button type="button" className="t-clear-btn" aria-label="Clear email" onPointerDown={(event) => { if (document.activeElement === fieldRefs.current.email?.querySelector("input")) event.preventDefault(); }} onClick={() => clearField("email")}><XIcon size={15} aria-hidden="true" /></button>
+                  </div>
+                  <p className="t-error-msg" id="account-email-error" aria-live="polite">{errorField === "email" ? fieldMessage : ""}</p>
                 </div>
                 <label htmlFor="account-password">Password</label>
-                <div className="account-input">
-                  <input
-                    id="account-password"
-                    name="password"
-                    type={visible ? "text" : "password"}
-                    autoComplete={signingUp ? "new-password" : "current-password"}
-                    aria-describedby={signingUp ? "account-password-hint" : undefined}
-                    pattern={signingUp ? "[\\s\\S]{8,20}" : undefined}
-                    maxLength={signingUp ? undefined : 128}
-                    required
-                  />
-                  <button type="button" className="account-password-toggle" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>
-                    {visible ? <EyeSlashIcon size={20} aria-hidden="true" /> : <EyeIcon size={20} aria-hidden="true" />}
-                  </button>
+                <div className={`t-input-wrap${errorField === "password" || errorField === "both" ? " is-error" : ""}`}>
+                  <div className={`account-input t-input t-clear account-password-field${errorField === "password" || errorField === "both" ? " is-error" : ""}`} ref={(node) => { fieldRefs.current.password = node; }} onAnimationEnd={(event) => event.currentTarget.classList.remove("is-shaking")}>
+                    <input
+                      id="account-password"
+                      name="password"
+                      type={visible ? "text" : "password"}
+                      autoComplete={signingUp ? "new-password" : "current-password"}
+                      placeholder="Password"
+                      aria-invalid={errorField === "password" || errorField === "both"}
+                      aria-describedby={[signingUp ? "account-password-hint" : "", errorField === "password" || errorField === "both" ? "account-password-error" : ""].filter(Boolean).join(" ") || undefined}
+                      pattern={signingUp ? "[\\s\\S]{8,20}" : undefined}
+                      maxLength={signingUp ? undefined : 128}
+                      required
+                      onInput={() => handleFieldInput("password")}
+                      onFocus={() => syncFieldValue("password")}
+                      onInvalid={(event) => { event.preventDefault(); if (!(event.currentTarget.form?.elements.namedItem("email") as HTMLInputElement)?.validity.valid) return; showInputError("password", event.currentTarget.validity.valueMissing ? "Enter your password." : "Use 8 to 20 characters for your password."); }}
+                    />
+                    <span className="t-clear-mirror" aria-hidden="true" />
+                    <span className="t-clear-placeholder" aria-hidden="true" />
+                    <span className="t-clear-glow" aria-hidden="true" />
+                    <button type="button" className="t-clear-btn" aria-label="Clear password" onPointerDown={(event) => { if (document.activeElement === fieldRefs.current.password?.querySelector("input")) event.preventDefault(); }} onClick={() => clearField("password")}><XIcon size={15} aria-hidden="true" /></button>
+                    <button type="button" className="account-password-toggle" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>
+                      {visible ? <EyeSlashIcon size={20} aria-hidden="true" /> : <EyeIcon size={20} aria-hidden="true" />}
+                    </button>
+                  </div>
+                  <p className="t-error-msg" id="account-password-error" aria-live="polite">{errorField === "password" || errorField === "both" ? fieldMessage : ""}</p>
                 </div>
                 {signingUp && <p className="account-hint" id="account-password-hint">Use 8 to 20 characters.</p>}
                 <button type="submit" className="account-primary" disabled={checking || pending}>
