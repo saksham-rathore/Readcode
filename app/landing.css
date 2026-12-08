@@ -164,7 +164,7 @@
 @media (max-width: 650px) {
   .lp .model-row { flex-direction: column; gap: 9px; margin-top: 28px; font-size: 13px; }
   .lp .model-row ul { gap: 8px 16px; }
-  .lp .bot-intro-roster .pookie-avatar { max-width: 27px; max-height: 27px; }
+  .lp .bot-intro-roster .bot-avatar { max-width: 27px; max-height: 27px; }
 }
 .lp .bot-jobs-card {
   width: min(100%, 1000px);
@@ -275,7 +275,7 @@
   font-size: 12px;
 }
 .lp .showcase-avatar { display: inline-grid; flex: none; place-items: center; }
-.lp .showcase-avatar .pookie-avatar { display: block; }
+.lp .showcase-avatar .bot-avatar { display: block; }
 .lp .bot-preview-top, .lp .memory-heading, .lp .group-heading {
   display: flex;
   min-height: 31px;
@@ -559,7 +559,7 @@
   .lp .place-card h3 { margin-top: 16px; }
 }
 .lp .bot-job-avatar { display: grid; place-items: center; }
-.lp .bot-job-avatar .pookie-avatar, .lp .place-update .pookie-avatar { display: block; }
+.lp .bot-job-avatar .bot-avatar, .lp .place-update .bot-avatar { display: block; }
 /* Model tape and personal-use statement. */
 .lp .model-showcase{margin-top:170px;overflow:hidden}.lp .model-showcase>.wrap>h2{max-width:650px;margin:0 0 54px;font-size:var(--section-title);font-weight:450;letter-spacing:-.035em;line-height:1.03}.lp .model-tape{width:104%;margin-left:-2%;overflow:hidden;padding:13px 0;background:#ccbaff;transform:rotate(-1.65deg);transform-origin:center}.lp .model-tape-track{display:flex;width:max-content;will-change:transform}.lp .model-tape-set{display:flex;flex:none;align-items:center;gap:44px;padding-right:44px}.lp .model-tape-item{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;color:var(--ink);font-size:clamp(20px,2vw,29px);font-weight:450;letter-spacing:-.035em}.lp .model-tape-item i{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;background:#fff;color:var(--ink);font-style:normal;font-size:22px;line-height:1}.lp .model-copy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:50px;margin-top:58px}.lp .model-copy p{max-width:310px;color:var(--ink);font-size:var(--landing-body);line-height:1.55}.lp .model-copy button{margin-top:12px;padding:0;border:0;border-bottom:1px solid currentColor;background:none;color:var(--ink);font:450 12px var(--mono);cursor:pointer}
 
@@ -843,7 +843,7 @@
 .lp .setup-steps a.setup-cta { background: var(--ink); color: white; }
 .lp .setup-steps p:not(.setup-example) { margin-bottom: 12px; }
 .lp .setup-bots { display: grid; grid-template-columns: repeat(4, minmax(0, 36px)); gap: 8px; width: min(100%, 168px); }
-.lp .setup-bots .pookie-avatar { display: block; max-width: 100%; height: auto; }
+.lp .setup-bots .bot-avatar { display: block; max-width: 100%; height: auto; }
 .lp .setup-devices-heading {
   display: grid;
   grid-template-columns: 1fr minmax(0, 40%);

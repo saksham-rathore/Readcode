@@ -76,39 +76,37 @@ button, input, select, textarea, a { touch-action: manipulation; }
   color: var(--app-input-ink) !important;
 }
 
-.pixel-bot {
+.bot-avatar {
   position: relative;
   display: inline-block;
   flex: none;
   vertical-align: middle;
   transform-origin: center bottom;
 }
-.pixel-bot .pixel-bot-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform: scale(2);
-  transform-origin: top left;
-  image-rendering: pixelated;
+.bot-avatar .bot-avatar-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pixel-bot--default { animation: pixel-bot-idle 4s steps(1, end) infinite; }
-  .pixel-bot--working { animation: pixel-bot-working .8s steps(1, end) infinite; }
-  .pixel-bot--sleeping { animation: pixel-bot-sleeping 2.4s steps(1, end) infinite; }
+  .bot-avatar--default { animation: bot-avatar-idle 4s ease-in-out infinite; }
+  .bot-avatar--working { animation: bot-avatar-working 1.1s ease-in-out infinite; }
+  .bot-avatar--sleeping { animation: bot-avatar-sleeping 2.4s ease-in-out infinite; }
 }
-@keyframes pixel-bot-idle {
+@keyframes bot-avatar-idle {
   0%, 82%, 100% { transform: translateY(0) scale(1); }
   85% { transform: translateY(1px) scale(1.06, .94); }
   89%, 93% { transform: translateY(-4px) scale(.96, 1.04); }
   97% { transform: translateY(1px) scale(1.06, .94); }
 }
-@keyframes pixel-bot-working {
+@keyframes bot-avatar-working {
   0%, 100% { transform: translateY(0) scale(1.08, .92); }
   25% { transform: translateY(-5px) scale(.94, 1.06); }
   50% { transform: translateY(-8px) scale(1); }
   75% { transform: translateY(-3px) scale(.96, 1.04); }
 }
-@keyframes pixel-bot-sleeping {
+@keyframes bot-avatar-sleeping {
   0%, 100% { transform: translateY(0) scale(1, .98); }
   50% { transform: translateY(1px) scale(1.03, .95); }
 }
