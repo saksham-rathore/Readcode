@@ -20,7 +20,7 @@ export function ResponseProgress({ active, writing, elapsedMs, content }: {
   const [open, setOpen] = useState(false);
   const steps = [
     { label: "Request started", complete: true },
-    { label: "Response received", complete: !active || writing },
+    { label: "Response started", complete: !active || writing },
     { label: "Saved to this thread", complete: !active },
   ];
 
