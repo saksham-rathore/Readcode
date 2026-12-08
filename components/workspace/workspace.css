@@ -1185,10 +1185,56 @@
   .workspace-message-edit-panel { animation: none; }
 }
 .workspace-progress { display: grid; width: 100%; margin-bottom: 14px; color: var(--workspace-muted); }
+.workspace-progress {
+  --think-hold: 2000ms;
+  --think-swap: 150ms;
+  --think-gap: 50ms;
+  --think-distance: 8px;
+  --think-blur: 2px;
+  --think-shimmer: 2000ms;
+  --think-base: var(--workspace-muted);
+  --think-highlight: var(--workspace-ink);
+  --think-ease: ease-in-out;
+}
 .workspace-progress-head { padding: 0 0 14px; box-shadow: 0 1px 0 light-dark(#e9e9ec, #36363a); font: 450 13px/1.5 var(--font-geist), sans-serif; }
 .workspace-progress-step { display: flex; align-items: center; gap: 10px; min-height: 35px; padding-top: 10px; font: 450 13px/1.5 var(--font-geist), sans-serif; }
 .workspace-progress-step > svg { flex: none; }
 .workspace-progress-step .workspace-thinking-dots { margin-left: 2px; }
+.t-think { position: relative; display: inline-block; text-align: left; }
+.t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.t-think-text {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: var(--think-base);
+  white-space: nowrap;
+  transform: translateY(0);
+  filter: blur(0);
+  opacity: 1;
+  transition: transform var(--think-swap) var(--think-ease), filter var(--think-swap) var(--think-ease), opacity var(--think-swap) var(--think-ease);
+  will-change: transform, filter, opacity;
+}
+.t-think-text::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--think-highlight) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: t-think-shimmer var(--think-shimmer) linear infinite;
+}
+@keyframes t-think-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+.t-think-text.is-exit { transform: translateY(calc(var(--think-distance) * -1)); filter: blur(var(--think-blur)); opacity: 0; }
+.t-think-text.is-enter-start { transition: none; transform: translateY(var(--think-distance)); filter: blur(var(--think-blur)); opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .t-think-text { transition: none !important; transform: none !important; filter: none !important; will-change: auto; }
+  .t-think-text::before { display: none !important; }
+}
 .workspace-reason {
   --stage-bg: var(--workspace-panel);
   --stage-fg: var(--workspace-ink);
