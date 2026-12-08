@@ -231,7 +231,7 @@ class Repository:
             if run_git(tree, "rev-parse", "HEAD").strip() == run_git(self.base, "rev-parse", "HEAD").strip():
                 raise HTTPException(409, "Commit a checkpoint before publishing this branch.")
             try:
-                run_git(tree, "push", "origin", f"HEAD:refs/heads/{self.branch}", timeout=90, authorization=token)
+                run_git(tree, "push", url, f"HEAD:refs/heads/{self.branch}", timeout=90, authorization=token)
             except HTTPException as error:
                 if error.status_code == 409:
                     raise HTTPException(409, "GitHub rejected the push. Check the token's repository write access and try again.") from None

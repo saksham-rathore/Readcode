@@ -7,14 +7,64 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 from fastapi import HTTPException
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app.coding_agent import complete_with_tools
 from app.model_providers import Model
 from app.repository import Repository
+from app.schemas import ChatRequest
 
 
 class CodingAgentTests(unittest.IsolatedAsyncioTestCase):
+    def test_chat_token_is_validated_and_redacted(self):
+        request = ChatRequest(prompt="Push code", github_token="ghp_secret123456789")
+        self.assertNotIn("ghp_secret123456789", repr(request))
+        with self.assertRaises(ValidationError):
+            ChatRequest(prompt="Push code", github_token="bad token")
+
+    async def test_push_uses_turn_token_without_sending_it_to_model(self):
+        class FakeRepo:
+            def __init__(self):
+                self.committed = ""
+                self.pushed_with = ""
+
+            def checkpoint(self, title):
+                self.committed = title
+                return [{"id": "a" * 40, "title": title}]
+
+            def push(self, url, token):
+                self.pushed_with = token
+                return {"branch": "readcode/thread", "url": url + "/tree/readcode/thread"}
+
+        secret = "ghp_secret123456789"
+        repo = FakeRepo()
+        requests = []
+
+        def provider(request):
+            body = json.loads(request.content)
+            requests.append(body)
+            name = ["create_checkpoint", "publish_branch", None][len(requests) - 1]
+            if name:
+                message = {"role": "assistant", "content": None, "tool_calls": [{
+                    "id": f"call_{len(requests)}", "type": "function", "function": {
+                        "name": name, "arguments": json.dumps({"title": "Add checkout"} if name == "create_checkpoint" else {}),
+                    },
+                }]}
+            else:
+                message = {"role": "assistant", "content": "Pushed the branch."}
+            return httpx.Response(200, json={"choices": [{"message": message}]})
+
+        model = Model("OpenAI", "test-model", "https://example.test/v1", SecretStr("test"))
+        async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
+            result = await complete_with_tools(
+                client, model, "System", [{"role": "user", "content": "Push my checkout code"}],
+                repo, "https://github.com/example/store", secret,
+            )
+        self.assertEqual(result.text, "Pushed the branch.")
+        self.assertEqual(repo.committed, "Add checkout")
+        self.assertEqual(repo.pushed_with, secret)
+        self.assertTrue(all(secret not in json.dumps(body) for body in requests))
+
     async def test_cursor_run_is_cancelled_when_chat_stops(self):
         class FakeRun:
             def __init__(self):

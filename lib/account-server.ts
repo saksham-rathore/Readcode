@@ -14,7 +14,7 @@ export function sessionAuthorization(request: NextRequest) {
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? { Authorization: `Bearer ${token}` } : undefined;
 }
 
-export function accountBackend(path: string, options: RequestInit = {}, timeout = 10000) {
+export function accountBackend(path: string, options: RequestInit = {}, timeout = 30000) {
   const origin = process.env.READCODE_API_URL ?? "http://127.0.0.1:8000";
   return fetch(new URL(`/v1/auth/${path}`, origin), {
     ...options, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(timeout),

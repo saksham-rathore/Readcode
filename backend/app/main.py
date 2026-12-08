@@ -35,7 +35,9 @@ CHAT_SYSTEM_PROMPT = (
     "You are Readcode, a coding assistant. When the user asks for a code change, use the available "
     "worktree tools to inspect and edit files directly. Read existing files before replacing them. "
     "After an edit, inspect the diff and state which files changed. Never claim that you ran tests or "
-    "verified a build unless a tool actually did so. "
+    "verified a build unless a tool actually did so. When the user asks to push, create a checkpoint "
+    "and publish the branch with the tools. A missing GitHub token is supplied through the composer, "
+    "never in chat text. Do not publish unless the user requests it. "
     "Answer the user's request directly in short, plain lines. For a multi-step problem, number at most "
     "three concrete steps and handle the immediate issue first. Summarize findings and the next action; "
     "do not return whole files or long code blocks unless the user explicitly asks for code. "
@@ -160,7 +162,12 @@ async def chat(payload: ChatRequest, request: Request, owner_id: str = Depends(r
         system_prompt += " No worktree is connected to this thread; explain that a project repository must be connected or imported before editing."
     async with record_activity(session, owner_id, conversation.project_id, conversation.id, agent_id, "agent", conversation.title):
         answer = await (
-            complete_with_tools(request.app.state.http, model, system_prompt, [*history, {"role": "user", "content": payload.prompt}], repo)
+            complete_with_tools(
+                request.app.state.http, model, system_prompt,
+                [*history, {"role": "user", "content": payload.prompt}], repo,
+                project.repository_url if project else None,
+                payload.github_token.get_secret_value() if payload.github_token else None,
+            )
             if repo else complete(request.app.state.http, model, system_prompt, [*history, {"role": "user", "content": payload.prompt}])
         )
         session.add(Message(conversation_id=conversation.id, role="user", content=payload.prompt))
@@ -202,6 +209,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
     if repo is None:
         system_prompt += " No worktree is connected to this thread; explain that a project repository must be connected or imported before editing."
     conversation_id, project_id, title = conversation.id, conversation.project_id, conversation.title
+    repository_url = project.repository_url if project else None
     await session.rollback()
 
     def event_line(kind: str, **data: object) -> str:
@@ -216,6 +224,8 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                         completion = await complete_with_tools(
                             request.app.state.http, model, system_prompt,
                             [*history, {"role": "user", "content": payload.prompt}], repo,
+                            repository_url,
+                            payload.github_token.get_secret_value() if payload.github_token else None,
                         )
                         yield event_line("delta", text=completion.text)
                     else:

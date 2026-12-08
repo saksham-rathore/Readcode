@@ -127,6 +127,7 @@ export default function Workspace() {
   const [sendingPrompt, setSendingPrompt] = useState<Record<string, string>>({});
   const [sendingAt, setSendingAt] = useState<Record<string, string>>({});
   const [streamingReplies, setStreamingReplies] = useState<Record<string, string>>({});
+  const [githubPushToken, setGithubPushToken] = useState("");
   const [workingNow, setWorkingNow] = useState(0);
   const [workDurations, setWorkDurations] = useState<Record<string, number>>({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
@@ -204,6 +205,7 @@ export default function Workspace() {
   }, [history]);
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
+  const pushRequested = Boolean(project?.repository_url?.startsWith("https://github.com/")) && /\b(push|publish)\b/i.test(prompt);
   const agentId = thread?.agent_id ?? draftAgent;
   const detailsThread = threads.find(item => item.id === detailsThreadId);
   const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
@@ -624,6 +626,7 @@ export default function Workspace() {
     if (text && !project) { setSetupPrompt("project"); return; }
     if (text && !modelAvailable) { setSetupPrompt("agent"); return; }
     if (!canSend) return;
+    const pushToken = pushRequested ? githubPushToken.trim() : "";
     setSetupPrompt(null);
     speech.current?.stop();
     let id = threadId;
@@ -643,19 +646,20 @@ export default function Workspace() {
       }
       setPending(items => ({ ...items, [id]: true }));
       setSendingPrompt(items => ({ ...items, [id]: text }));
+      setDrafts(items => ({ ...items, [id]: "" }));
+      setGithubPushToken("");
       const startedAt = Date.now();
       setSendingAt(items => ({ ...items, [id]: new Date(startedAt).toISOString() }));
       const activeId = id;
       const controller = new AbortController();
       chatControllers.current[activeId] = controller;
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
-      await streamWorkspaceChat({ conversation_id: activeId, prompt: text }, chunk => {
+      await streamWorkspaceChat({ conversation_id: activeId, prompt: text, ...(pushToken && { github_token: pushToken }) }, chunk => {
         setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
       }, controller.signal);
       setRemoteRuns(items => items.filter(item => item !== activeId));
       window.dispatchEvent(new Event("readcode:usage-updated"));
       setRepoRefresh(value => value + 1);
-      setDrafts(items => ({ ...items, [id]: "" }));
       const result = await workspaceRequest<History>(`threads/${id}`);
       const lastReply = [...result.messages].reverse().find(message => message.role === "assistant");
       if (lastReply) {
@@ -667,6 +671,7 @@ export default function Workspace() {
       setStreamingReplies(items => ({ ...items, [id]: "" }));
       setHistories(items => ({ ...items, [id]: result }));
     } catch (error) {
+      if (id) setDrafts(items => ({ ...items, [id]: text }));
       if ((error as Error).name !== "AbortError") {
         setChatErrors(items => ({ ...items, [id || draftId]: (error as Error).message }));
       } else {
@@ -874,6 +879,10 @@ export default function Workspace() {
                 const value = event.target.value;
                 setDrafts(items => ({ ...items, [draftId]: value }));
               }} />
+              {pushRequested && <label className="workspace-push-token-field">GitHub token for this push
+                <input type="password" autoComplete="off" maxLength={255} value={githubPushToken} disabled={Boolean(pending[threadId])} onChange={event => setGithubPushToken(event.target.value)} placeholder="Repository write token" />
+                <small>Used for this turn only. Never sent to the model.</small>
+              </label>}
               <div className="workspace-composer-tools">
                 <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a text file to attach" accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
                 <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a text file" title="Attach a text file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>

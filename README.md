@@ -48,7 +48,7 @@ docker compose up --build
 2. Start FastAPI and Next.js, then sign in and open `/workspace`. Add a project and create a thread. Set `OPENAI_API_KEY` in the backend environment to test assistant replies.
 3. To test Git, give the project a public `https://github.com/OWNER/REPOSITORY` URL. Clone it, open a thread worktree, and use the Files, Changes, and Checkpoints panels. A chat request also prepares the clone and thread worktree when needed, then sends a limited file list and relevant source excerpts to the model. Each worktree starts on its own `readcode/<thread-id>` branch. Restoring a checkpoint requires a clean worktree and leaves the restored content staged for review.
 
-To publish a thread branch to GitHub, commit a checkpoint first, then use **Push checkpoint** in Checkpoints with a GitHub token that has write access to that repository. The token is used for that request and is not saved. Readcode does not force-push or merge the branch.
+To publish a thread branch to GitHub, commit a checkpoint first, then use **Push checkpoint** in Checkpoints with a GitHub token that has write access to that repository. You can also ask the coding agent to push: the composer shows a token field for that turn, and the agent creates a checkpoint before publishing. The token is used for that request and is not saved or sent to the model. Readcode does not force-push or merge the branch.
 
 `WORKSPACE_DIR` selects the server directory for clones and worktrees. Compose keeps it on a named volume. Use a versioned database migration with `alembic upgrade head` for databases managed by Alembic. A local development API also creates any new tables on startup.
 

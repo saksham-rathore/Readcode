@@ -1,7 +1,8 @@
 from datetime import datetime
+import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, SecretStr, field_validator
 
 
 class ProjectCreate(BaseModel):
@@ -22,6 +23,14 @@ class ChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
     conversation_id: str | None = None
     project_id: str | None = None
+    github_token: SecretStr | None = None
+
+    @field_validator("github_token")
+    @classmethod
+    def valid_github_token(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not re.fullmatch(r"[A-Za-z0-9_]{10,255}", value.get_secret_value()):
+            raise ValueError("Enter a valid GitHub repository write token.")
+        return value
 
 
 class ChatResponse(BaseModel):

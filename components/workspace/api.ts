@@ -30,7 +30,7 @@ export async function workspaceRequest<T>(path: string, data?: object, signal?: 
   return result as T;
 }
 
-export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string }, onDelta: (text: string) => void, signal?: AbortSignal): Promise<void> {
+export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string; github_token?: string }, onDelta: (text: string) => void, signal?: AbortSignal): Promise<void> {
   const response = await fetch("/api/workspace/chat/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -26,16 +27,26 @@ TOOL_PARAMETERS = {
         "required": ["path", "content", "expected"],
     },
     "get_changes": {"type": "object", "properties": {}, "required": []},
+    "create_checkpoint": {
+        "type": "object", "properties": {"title": {"type": "string"}}, "required": ["title"],
+    },
+    "publish_branch": {"type": "object", "properties": {}, "required": []},
 }
 TOOL_DESCRIPTIONS = {
     "list_files": "List files in this thread's worktree.",
     "read_file": "Read a UTF-8 file in this thread's worktree before editing it.",
     "write_file": "Create or replace a UTF-8 file in this thread's worktree. For an existing file, pass its exact previous content as expected.",
     "get_changes": "Inspect the uncommitted Git status and diff in this thread's worktree.",
+    "create_checkpoint": "Commit the current worktree changes to this thread's branch. Use a short descriptive title.",
+    "publish_branch": "Push the committed thread branch to GitHub. Requires a GitHub token supplied for this turn in the composer; never include the token in a model message.",
 }
 
 
-async def run_tool(repo: Repository, name: str, arguments: object) -> dict:
+async def run_tool(
+    repo: Repository, name: str, arguments: object,
+    repository_url: str | None = None, push_token: str | None = None,
+    allow_checkpoint: bool = False, allow_publish: bool = False,
+) -> dict:
     if not isinstance(arguments, dict) or name not in TOOL_PARAMETERS:
         return {"error": "Unknown tool or invalid arguments."}
     try:
@@ -44,6 +55,22 @@ async def run_tool(repo: Repository, name: str, arguments: object) -> dict:
         if name == "get_changes":
             changes = await asyncio.to_thread(call_repository, repo.changes)
             return {"status": changes["status"][:12_000], "diff": changes["diff"][:40_000]}
+        if name == "create_checkpoint":
+            if not allow_checkpoint:
+                return {"error": "A checkpoint was not requested in this turn."}
+            title = arguments.get("title")
+            if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:
+                return {"error": "title must be 1 to 120 characters."}
+            checkpoints = await asyncio.to_thread(call_repository, repo.checkpoint, title.strip())
+            return {"commit": checkpoints[0]["id"], "title": checkpoints[0]["title"]}
+        if name == "publish_branch":
+            if not allow_publish:
+                return {"error": "Publishing was not requested in this turn."}
+            if not repository_url or not repository_url.startswith("https://github.com/"):
+                return {"error": "Connect a GitHub repository before publishing."}
+            if not push_token:
+                return {"error": "Add a repository write token in the composer and send the push request again."}
+            return await asyncio.to_thread(call_repository, repo.push, repository_url, push_token)
         path = arguments.get("path")
         if not isinstance(path, str):
             return {"error": "path must be a string."}
@@ -63,6 +90,7 @@ async def run_tool(repo: Repository, name: str, arguments: object) -> dict:
 async def complete_with_tools(
     client: httpx.AsyncClient, model: Model, system: str,
     messages: list[dict[str, str]], repo: Repository,
+    repository_url: str | None = None, push_token: str | None = None,
 ) -> Completion:
     """Use the provider's native tool calls; keep all paths inside Repository."""
     if model.protocol == "cursor":
@@ -130,6 +158,15 @@ async def complete_with_tools(
             await copilot.stop()
     if model.protocol not in {"openai", "anthropic"}:
         raise HTTPException(422, "This model connection does not support workspace file tools yet. Select an API model to edit files.")
+    request_text = messages[-1]["content"] if messages else ""
+    allow_publish = bool(re.search(r"\b(push|publish)\b", request_text, re.IGNORECASE))
+    allow_checkpoint = bool(re.search(r"\b(commit|checkpoint)\b", request_text, re.IGNORECASE)) or (allow_publish and bool(push_token))
+    available_tools = {
+        name: description for name, description in TOOL_DESCRIPTIONS.items()
+        if name not in {"create_checkpoint", "publish_branch"}
+        or (name == "create_checkpoint" and allow_checkpoint)
+        or (name == "publish_branch" and allow_publish)
+    }
     conversation: list[dict] = list(messages)
     input_tokens = output_tokens = 0
     counted = False
@@ -140,7 +177,7 @@ async def complete_with_tools(
                 "max_tokens": 8192,
                 "tools": [
                     {"name": name, "description": description, "input_schema": TOOL_PARAMETERS[name]}
-                    for name, description in TOOL_DESCRIPTIONS.items()
+                    for name, description in available_tools.items()
                 ],
             }
             url = f"{model.base_url.rstrip('/')}/messages"
@@ -151,7 +188,7 @@ async def complete_with_tools(
                 "messages": [{"role": "system", "content": system}, *conversation],
                 "tools": [
                     {"type": "function", "function": {"name": name, "description": description, "parameters": TOOL_PARAMETERS[name]}}
-                    for name, description in TOOL_DESCRIPTIONS.items()
+                    for name, description in available_tools.items()
                 ],
             }
             if model.temperature is not None:
@@ -189,7 +226,7 @@ async def complete_with_tools(
             conversation.append({"role": "assistant", "content": blocks})
             results = []
             for call in calls:
-                result = await run_tool(repo, call["name"], call.get("input"))
+                result = await run_tool(repo, call["name"], call.get("input"), repository_url, push_token, allow_checkpoint, allow_publish)
                 results.append({"type": "tool_result", "tool_use_id": call["id"], "content": json.dumps(result), "is_error": "error" in result})
             conversation.append({"role": "user", "content": results})
         else:
@@ -199,6 +236,6 @@ async def complete_with_tools(
                     arguments = json.loads(call["function"]["arguments"])
                 except (KeyError, TypeError, ValueError, json.JSONDecodeError):
                     arguments = None
-                result = await run_tool(repo, call["function"]["name"], arguments)
+                result = await run_tool(repo, call["function"]["name"], arguments, repository_url, push_token, allow_checkpoint, allow_publish)
                 conversation.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
     raise HTTPException(502, "The coding agent reached its tool limit. Review the current diff before retrying.")

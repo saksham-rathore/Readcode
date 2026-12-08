@@ -436,6 +436,10 @@
 @media (max-width: 520px) { .workspace-setup-popup { flex-wrap: wrap; } .workspace-setup-action { margin-left: 64px; } }
 .workspace-composer textarea { display: block; width: 100%; min-height: 74px; max-height: 26dvh; padding: 0 2px 13px; resize: none; border: 0; background: transparent; color: var(--workspace-ink); font-family: var(--font-instrument), "General Sans", sans-serif; font-size: 15px; font-weight: 500; line-height: 1.55; }
 .workspace-composer textarea:focus-visible { outline: 0; }
+.workspace-push-token-field { display: grid; gap: 5px; margin: 0 2px 8px; color: var(--workspace-muted); font-size: 12px; }
+.workspace-push-token-field input { width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid var(--workspace-line); border-radius: 9px; background: var(--workspace-surface); color: var(--workspace-ink); font: inherit; }
+.workspace-push-token-field input:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
+.workspace-push-token-field small { font-size: 11px; }
 .workspace-composer-tools { display: flex; align-items: center; gap: 8px; padding-top: 9px; }
 .workspace-attach { width: 34px; height: 34px; border-radius: 9px; }
 .workspace-microphone { display: inline-grid; width: 34px; height: 34px; flex: none; place-items: center; border: 0; border-radius: 9px; background: transparent; color: var(--workspace-muted); }
