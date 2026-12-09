@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon } from "@phosphor-icons/react";
+import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon, XIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -65,6 +65,13 @@ function messageTime(value: string) {
   return `${day} ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date)}`;
 }
 
+async function encodeAttachment(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  return { name: file.name, mime_type: file.type || "application/octet-stream", data: btoa(binary) };
+}
+
 function ProjectSwitcher({ projects, projectId, disabled, onChange }: { projects: Project[]; projectId: string; disabled: boolean; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
@@ -124,6 +131,7 @@ export default function Workspace() {
   const [threadId, setThreadId] = useState("");
   const [histories, setHistories] = useState<Record<string, History>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [attachments, setAttachments] = useState<Record<string, { file: File; preview: string | null }[]>>({});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [sendingPrompt, setSendingPrompt] = useState<Record<string, string>>({});
   const [sendingAt, setSendingAt] = useState<Record<string, string>>({});
@@ -498,15 +506,13 @@ export default function Workspace() {
 
   async function attachLocalFile(file: File | undefined) {
     if (!file) return;
-    if (file.size > 8_000) { setMicError("Choose a text file smaller than 8 KB."); return; }
-    try {
-      const content = await file.text();
-      if (content.includes("\0")) throw new Error("Choose a text file, not a binary file.");
-      const attachment = `\n\nFile: ${file.name}\n\`\`\`\n${content}\n\`\`\``;
-      if ((drafts[draftId] ?? "").length + attachment.length > 12_000) throw new Error("The message and file exceed the 12,000 character limit.");
-      setDrafts(items => ({ ...items, [draftId]: `${items[draftId] ?? ""}${attachment}` }));
-      setMicError("");
-    } catch (error) { setMicError((error as Error).message); }
+    const supported = /\.(txt|md|json|js|jsx|ts|tsx|css|html|py|yaml|yml|csv|xml|svg|log|pdf|docx)$/i.test(file.name) || ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type);
+    if (!supported) { setMicError("Choose an image, PDF, Word document, or UTF-8 text/code file."); return; }
+    if (file.size > 4_000_000) { setMicError("Each attachment must be under 4 MB."); return; }
+    if ((attachments[draftId] ?? []).length >= 4) { setMicError("Attach up to four files per message."); return; }
+    const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
+    setAttachments(items => ({ ...items, [draftId]: [...(items[draftId] ?? []), { file, preview }] }));
+    setMicError("");
   }
 
   useEffect(() => {
@@ -658,7 +664,8 @@ export default function Workspace() {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = prompt.trim();
+    const attached = attachments[draftId] ?? [];
+    const text = prompt.trim() || (attached.length ? "Analyze the attached files." : "");
     if (text && !project) { setSetupPrompt("project"); return; }
     if (text && !modelAvailable) { setSetupPrompt("agent"); return; }
     if (!canSend) return;
@@ -690,7 +697,8 @@ export default function Workspace() {
       const controller = new AbortController();
       chatControllers.current[activeId] = controller;
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
-      await streamWorkspaceChat({ conversation_id: activeId, prompt: text, ...(pushToken && { github_token: pushToken }) }, chunk => {
+      const encoded = await Promise.all(attached.map(item => encodeAttachment(item.file)));
+      await streamWorkspaceChat({ conversation_id: activeId, prompt: text, attachments: encoded, ...(pushToken && { github_token: pushToken }) }, chunk => {
         setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
       }, controller.signal, result => setExecutions(items => ({ ...items, [activeId]: result })));
       setRemoteRuns(items => items.filter(item => item !== activeId));
@@ -706,8 +714,11 @@ export default function Workspace() {
       setSendingPrompt(items => ({ ...items, [id]: "" }));
       setStreamingReplies(items => ({ ...items, [id]: "" }));
       setHistories(items => ({ ...items, [id]: result }));
+      attached.forEach(item => { if (item.preview) URL.revokeObjectURL(item.preview); });
+      setAttachments(items => ({ ...items, [draftId]: [], [activeId]: [] }));
     } catch (error) {
       if (id) setDrafts(items => ({ ...items, [id]: text }));
+      if (id && id !== draftId && attached.length) setAttachments(items => ({ ...items, [draftId]: [], [id]: attached }));
       if ((error as Error).name !== "AbortError") {
         setChatErrors(items => ({ ...items, [id || draftId]: (error as Error).message }));
       } else {
@@ -766,7 +777,7 @@ export default function Workspace() {
     );
   }
 
-  const canSend = Boolean(prompt.trim()) && !loading && !creatingThread && !pending[threadId] && !savingTask && (!threadId || history);
+  const canSend = Boolean(prompt.trim() || attachments[draftId]?.length) && !loading && !creatingThread && !pending[threadId] && !savingTask && (!threadId || history);
 
   function addToDraft(content: string) {
     const next = prompt ? `${prompt}\n\n${content}` : content;
@@ -811,7 +822,7 @@ export default function Workspace() {
           {renderThreads(visibleThreads)}
           {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
         </div>
-        <button type="button" className="workspace-quiet workspace-schedule-sidebar" onClick={() => setScheduleRequest(value => value + 1)}>Scheduled Tasks</button>
+        <button type="button" className="workspace-schedule-sidebar" onClick={() => setScheduleRequest(value => value + 1)}><span className="workspace-schedule-sidebar-icon"><ClockIcon size={17} weight="bold" aria-hidden="true" /></span><span>Scheduled Tasks</span><ArrowRightIcon size={15} weight="bold" aria-hidden="true" /></button>
         <button type="button" className="workspace-user-footer" aria-label="Open your profile and agent setup" onClick={() => { setShowProfile(true); setShowNav(false); }}>
           <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
           <span className="workspace-user-footer-copy"><strong>{account?.display_name || account?.email?.split("@")[0] || "Your account"}</strong><small>Profile and agent setup</small></span>
@@ -916,6 +927,11 @@ export default function Workspace() {
               <button type="button" className="workspace-setup-close" aria-label="Dismiss setup notice" onClick={() => setSetupPrompt(null)}>×</button>
             </div>}
             <div className="workspace-composer-box">
+              {Boolean(attachments[draftId]?.length) && <div className="workspace-attachment-list" aria-label="Attached files">{attachments[draftId].map((item, index) => <div className="workspace-attachment-card" key={`${item.file.name}-${index}`} title={item.file.name}>
+                {item.preview ? <span className="workspace-attachment-thumbnail" role="img" aria-label={item.file.name} style={{ backgroundImage: `url("${item.preview}")` }} /> : <span className="workspace-attachment-file"><FilesIcon size={21} aria-hidden="true" /><small>{item.file.name.split(".").pop()?.toUpperCase()}</small></span>}
+                <span className="workspace-attachment-name">{item.file.name}</span>
+                <button type="button" aria-label={`Remove ${item.file.name}`} onClick={() => { if (item.preview) URL.revokeObjectURL(item.preview); setAttachments(items => ({ ...items, [draftId]: (items[draftId] ?? []).filter((_, position) => position !== index) })); }}><XIcon size={13} weight="bold" /></button>
+              </div>)}</div>}
               <textarea ref={composerInput} aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
               }} onChange={event => {
@@ -927,8 +943,8 @@ export default function Workspace() {
                 <small>Used for this turn only. Never sent to the model.</small>
               </label>}
               <div className="workspace-composer-tools">
-                <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a text file to attach" accept=".txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
-                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a text file" title="Attach a text file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>
+                <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a file to attach" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg,.log" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
+                <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a file" title="Attach a file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>
                 <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
                   void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message));
                 }} onSelect={(id, scope) => {

@@ -25,6 +25,7 @@ from .model_providers import complete, stream_completion, Completion
 from .custom_agents import require_agent
 from .chat_context import prepare_chat_context
 from .coding_agent import complete_with_tools
+from .chat_attachments import user_message
 from .repository import Repository
 from .model_usage import usage_record
 from .models import AgentExecution, Conversation, ConversationTask, Message, Project, WorkspaceActivity, now_utc
@@ -205,6 +206,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
     task = await session.get(ConversationTask, conversation.id)
     agent_id = task.agent_id if task else "default"
     model = await require_agent(session, owner_id, settings, agent_id)
+    user_content = user_message(payload.prompt, payload.attachments, model.protocol)
     prior = await session.scalars(select(Message).where(
         Message.conversation_id == conversation.id,
     ).order_by(desc(Message.created_at)).limit(20))
@@ -232,7 +234,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
     if repo and model.protocol in {"openai", "anthropic"}:
         execution = AgentExecution(owner_id=owner_id, thread_id=conversation.id, agent_id=agent_id,
             prompt=payload.prompt, system_prompt=system_prompt, repository_url=repository_url,
-            snapshot=json.dumps({"conversation": [*history, {"role": "user", "content": payload.prompt}],
+            snapshot=json.dumps({"conversation": [*history, user_content],
                 "input_tokens": 0, "output_tokens": 0, "counted": False}), state="RUNNING")
         session.add(execution)
         await session.commit()
@@ -257,7 +259,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                             await db.commit()
                         completion = await complete_with_tools(
                             request.app.state.http, model, system_prompt,
-                            [*history, {"role": "user", "content": payload.prompt}], repo,
+                            [*history, user_content], repo,
                             repository_url,
                             payload.github_token.get_secret_value() if payload.github_token else None,
                             progress=progress if execution_id else None,
@@ -266,7 +268,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                     else:
                         async for kind, value in stream_completion(
                             request.app.state.http, model, system_prompt,
-                            [*history, {"role": "user", "content": payload.prompt}],
+                            [*history, user_content],
                         ):
                             if kind == "delta":
                                 yield event_line("delta", text=value)
@@ -274,7 +276,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                                 completion = value
                     if completion is None:
                         raise HTTPException(502, "The model provider returned no usable reply. Try again.")
-                    db.add(Message(conversation_id=conversation_id, role="user", content=payload.prompt))
+                    db.add(Message(conversation_id=conversation_id, role="user", content=user_content["content"] if isinstance(user_content["content"], str) else payload.prompt + "\n[Image attachment]"))
                     db.add(Message(conversation_id=conversation_id, role="assistant", content=completion.text))
                     db.add(usage_record(owner_id, model, completion, settings))
                     stored_thread = await db.get(Conversation, conversation_id)

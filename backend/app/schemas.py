@@ -21,6 +21,7 @@ class ProjectRead(BaseModel):
 
 class ChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
+    attachments: list["ChatAttachment"] = Field(default_factory=list, max_length=4)
     conversation_id: str | None = None
     project_id: str | None = None
     github_token: SecretStr | None = None
@@ -31,6 +32,12 @@ class ChatRequest(BaseModel):
         if value is not None and not re.fullmatch(r"[A-Za-z0-9_]{10,255}", value.get_secret_value()):
             raise ValueError("Enter a valid GitHub repository write token.")
         return value
+
+
+class ChatAttachment(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    mime_type: str = Field(min_length=1, max_length=100)
+    data: str = Field(min_length=1, max_length=8_000_000)
 
 
 class ChatResponse(BaseModel):

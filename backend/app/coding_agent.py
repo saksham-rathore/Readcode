@@ -160,7 +160,8 @@ async def complete_with_tools(
             await copilot.stop()
     if model.protocol not in {"openai", "anthropic"}:
         raise HTTPException(422, "This model connection does not support workspace file tools yet. Select an API model to edit files.")
-    request_text = messages[-1]["content"] if messages else ""
+    latest = messages[-1]["content"] if messages else ""
+    request_text = latest if isinstance(latest, str) else " ".join(block.get("text", "") for block in latest if isinstance(block, dict))
     allow_publish = bool(re.search(r"\b(push|publish)\b", request_text, re.IGNORECASE))
     allow_checkpoint = bool(re.search(r"\b(commit|checkpoint)\b", request_text, re.IGNORECASE)) or (allow_publish and bool(push_token))
     available_tools = {

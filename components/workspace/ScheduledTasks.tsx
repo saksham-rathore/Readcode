@@ -144,7 +144,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
       </form>
       {error && <p role="alert" className="workspace-alert">{error}</p>}
       {success && <p role="status" className="workspace-repo-notice">{success}</p>}
-      {showHistory && <><h3>Scheduled tasks</h3>
+      {showHistory && <>
       {items.map(item => <article key={item.id} className="workspace-schedule-item">
         <strong>{item.prompt}</strong><small>{projects.find(project => project.id === item.project_id)?.name ?? "Repository"} · {item.status} · {item.recurrence}</small>
         <small>Next: {item.run_at ? new Date(item.run_at).toLocaleString() : "None"} · Created: {new Date(item.created_at).toLocaleDateString()}</small>
