@@ -26,7 +26,8 @@ from .execution_resume import execution_view, resume_one
 from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .pr_review import ApplyEdit, PublishComment, RetryCI, ReviewHost, ReviewRepository, ReviewRequest, Suggestion, edited_content, revision
 from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
-from .schemas import MessageRead, ProjectRead, ThreadCreate, ThreadHistory, ThreadRead, ThreadTask, WorkspaceModelRead
+from .schemas import ChatAttachment, MessageRead, ProjectRead, ThreadCreate, ThreadHistory, ThreadRead, ThreadTask, WorkspaceModelRead
+from .chat_attachments import user_message
 from .workspace_actions import ActionRequest, ActionResult, run_action
 from .workspace_activity import APPROVAL_DURATION, finish_activity, recent_activity, record_activity
 
@@ -37,6 +38,7 @@ class ScheduleInput(BaseModel):
     project_id: UUID
     agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     prompt: str = Field(min_length=1, max_length=12000, pattern=r"\S")
+    attachments: list[ChatAttachment] | None = Field(default=None, max_length=1)
     run_at: datetime
     timezone: str = Field(max_length=64)
     recurrence: Literal["once", "daily", "weekly", "monthly"] = "once"
@@ -44,7 +46,7 @@ class ScheduleInput(BaseModel):
 
 def schedule_details(task: ScheduledTask, last_result: str | None = None):
     return {"id": task.id, "project_id": task.project_id, "agent_id": task.agent_id,
-            "prompt": task.prompt, "run_at": task.next_run_at, "timezone": task.timezone,
+            "prompt": task.prompt, "attachment_names": [item["name"] for item in (task.attachments or [])], "run_at": task.next_run_at, "timezone": task.timezone,
             "recurrence": task.recurrence, "status": task.status,
             "last_run_id": task.last_run_id, "last_result": last_result,
             "created_at": task.created_at, "updated_at": task.updated_at}
@@ -68,6 +70,10 @@ async def create_schedule(payload: ScheduleInput, owner: Owner, db: Database):
     model = await require_agent(db, owner, get_settings(), payload.agent_id)
     if model.protocol not in {"openai", "anthropic"}:
         raise HTTPException(422, "Scheduled tasks currently require an API model.")
+    if payload.attachments:
+        if any(not item.mime_type.startswith("image/") for item in payload.attachments):
+            raise HTTPException(422, "Scheduled attachments must be images.")
+        user_message(payload.prompt, payload.attachments, model.protocol)
     try:
         ZoneInfo(payload.timezone)
     except ZoneInfoNotFoundError:
@@ -81,7 +87,7 @@ async def create_schedule(payload: ScheduleInput, owner: Owner, db: Database):
     if not project.repository_url and not Repository(project.id).imported:
         raise HTTPException(409, "Connect or import a repository first.")
     task = ScheduledTask(owner_id=owner, project_id=project.id, agent_id=payload.agent_id,
-        prompt=payload.prompt.strip(), timezone=payload.timezone, recurrence=payload.recurrence,
+        prompt=payload.prompt.strip(), attachments=[item.model_dump() for item in (payload.attachments or [])], timezone=payload.timezone, recurrence=payload.recurrence,
         status="SCHEDULED", next_run_at=when)
     db.add(task)
     await db.commit()
@@ -99,6 +105,10 @@ async def edit_schedule(schedule_id: UUID, payload: ScheduleInput, owner: Owner,
     model = await require_agent(db, owner, get_settings(), payload.agent_id)
     if model.protocol not in {"openai", "anthropic"}:
         raise HTTPException(422, "Scheduled tasks currently require an API model.")
+    if payload.attachments:
+        if any(not item.mime_type.startswith("image/") for item in payload.attachments):
+            raise HTTPException(422, "Scheduled attachments must be images.")
+        user_message(payload.prompt, payload.attachments, model.protocol)
     try:
         zone = ZoneInfo(payload.timezone)
     except ZoneInfoNotFoundError:
@@ -112,6 +122,8 @@ async def edit_schedule(schedule_id: UUID, payload: ScheduleInput, owner: Owner,
     task.project_id = project.id
     task.agent_id = payload.agent_id
     task.prompt = payload.prompt.strip()
+    if payload.attachments is not None:
+        task.attachments = [item.model_dump() for item in payload.attachments]
     task.timezone = payload.timezone
     task.recurrence = payload.recurrence
     task.next_run_at = when

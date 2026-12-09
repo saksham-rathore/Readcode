@@ -116,8 +116,11 @@ async def execute_run(run_id: str, client: httpx.AsyncClient):
                 raise RuntimeError("Scheduled task was cancelled")
             run.snapshot = json.dumps(snapshot)
             await db.commit()
+        from .chat_attachments import user_message
+        from .schemas import ChatAttachment
+        message = user_message(task.prompt, [ChatAttachment.model_validate(item) for item in (task.attachments or [])], model.protocol)
         answer = await asyncio.wait_for(complete_with_tools(client, model, system,
-            [{"role": "user", "content": task.prompt}], repo,
+            [message], repo,
             progress=progress, resume_state=json.loads(run.snapshot) if run.snapshot else None), timeout=12 * 60)
         await db.refresh(run)
         await db.refresh(task)

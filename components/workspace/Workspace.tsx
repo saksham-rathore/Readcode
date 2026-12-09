@@ -517,17 +517,17 @@ export default function Workspace() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const params = new URLSearchParams(window.location.search);
+    const requestedThread = params.get("thread");
+    if (params.get("project") && requestedThread && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(requestedThread)) {
+      setThreadId(requestedThread);
+    }
     workspaceRequest<Project[]>("projects", undefined, controller.signal)
       .then(items => {
         if (controller.signal.aborted) return;
         setProjects(items);
-        const params = new URLSearchParams(window.location.search);
         const requested = items.find(item => item.id === params.get("project"));
         setProjectId(requested?.id ?? items[0]?.id ?? "");
-        const requestedThread = params.get("thread");
-        if (requested && requestedThread && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(requestedThread)) {
-          setThreadId(requestedThread);
-        }
       })
       .catch((error: Error) => { if (!controller.signal.aborted) setNotice(error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -594,6 +594,7 @@ export default function Workspace() {
     workspaceRequest<History>(`threads/${threadId}`, undefined, controller.signal)
       .then(result => {
         if (controller.signal.aborted) return;
+        setThreads(current => current.some(item => item.id === result.id) ? current : [result, ...current]);
         setHistories(current => ({ ...current, [threadId]: result }));
         setChatErrors(current => ({ ...current, [threadId]: "" }));
       })
@@ -929,7 +930,7 @@ export default function Workspace() {
             <div className="workspace-composer-box">
               {Boolean(attachments[draftId]?.length) && <div className="workspace-attachment-list" aria-label="Attached files">{attachments[draftId].map((item, index) => <div className="workspace-attachment-card" key={`${item.file.name}-${index}`} title={item.file.name}>
                 {item.preview ? <span className="workspace-attachment-thumbnail" role="img" aria-label={item.file.name} style={{ backgroundImage: `url("${item.preview}")` }} /> : <span className="workspace-attachment-file"><FilesIcon size={21} aria-hidden="true" /><small>{item.file.name.split(".").pop()?.toUpperCase()}</small></span>}
-                <span className="workspace-attachment-name">{item.file.name}</span>
+                {!item.preview && <span className="workspace-attachment-name">{item.file.name}</span>}
                 <button type="button" aria-label={`Remove ${item.file.name}`} onClick={() => { if (item.preview) URL.revokeObjectURL(item.preview); setAttachments(items => ({ ...items, [draftId]: (items[draftId] ?? []).filter((_, position) => position !== index) })); }}><XIcon size={13} weight="bold" /></button>
               </div>)}</div>}
               <textarea ref={composerInput} aria-label="Message" value={prompt} maxLength={12000} rows={2} placeholder="Ask anything about your project" disabled={loading || creatingThread || (Boolean(thread) && !history) || pending[threadId]} onKeyDown={event => {

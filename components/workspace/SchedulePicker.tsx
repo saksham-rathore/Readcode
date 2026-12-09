@@ -7,7 +7,19 @@ export function SchedulePicker({ label, value, options, placeholder, disabled, o
   label: string; value: string; options: { value: string; label: string }[];
   placeholder: string; disabled?: boolean; onChange: (value: string) => void;
 }) {
-  return <div className="workspace-schedule-field"><span>{label}</span><details className="workspace-schedule-picker">
+  return <div className="workspace-schedule-field"><span>{label}</span><details className="workspace-schedule-picker" onToggle={event => {
+    const picker = event.currentTarget;
+    if (!picker.open) return;
+    const body = picker.closest(".workspace-schedule-body");
+    if (!body) return;
+    const pickerBounds = picker.getBoundingClientRect();
+    const bodyBounds = body.getBoundingClientRect();
+    const below = bodyBounds.bottom - pickerBounds.bottom;
+    const above = pickerBounds.top - bodyBounds.top;
+    const side = below < 230 && above > below ? "up" : "down";
+    picker.dataset.side = side;
+    picker.style.setProperty("--schedule-menu-space", `${Math.max(70, (side === "up" ? above : below) - 12)}px`);
+  }}>
     <summary aria-label={label} aria-disabled={disabled} onClick={event => { if (disabled) event.preventDefault(); }}><span>{options.find(option => option.value === value)?.label ?? placeholder}</span><CaretDownIcon size={15} /></summary>
     <div className="workspace-schedule-picker-options" role="group" aria-label={label}>
       {options.map(option => <button key={option.value} type="button" disabled={disabled} aria-pressed={option.value === value} onClick={event => {
