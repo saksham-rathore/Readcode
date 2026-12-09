@@ -951,6 +951,7 @@ export default function Workspace() {
             </div>
           </form>
           <ScheduledTasks projects={projects} agents={agents ?? []} selectedProject={projectId} selectedAgent={agentId} prompt={prompt} openRequest={scheduleRequest} portal={shell}
+            onManageAgents={() => setShowProfile(true)} onRefreshAgents={() => { void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message)); }}
             onOpenThread={(project, thread) => { setProjectId(project); setThreadId(thread); }} />
         </section>
 

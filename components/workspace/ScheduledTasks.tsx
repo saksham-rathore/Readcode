@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import { Dialog } from "@base-ui/react/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent, type Project } from "./api";
+import { ScheduleDatePicker, SchedulePicker } from "./SchedulePicker";
+import ModelPicker from "./ModelPicker";
 
 type Schedule = {
   id: string; project_id: string; prompt: string; run_at: string | null;
@@ -13,12 +15,15 @@ type Schedule = {
 type Run = { id: string; state: string; thread_id: string | null; result: string | null; attempts: number };
 type Notice = { id: string; kind: string; text: string; created_at: string };
 
-export default function ScheduledTasks({ projects, agents, selectedProject, selectedAgent, prompt, openRequest, onOpenThread, portal }: {
+export default function ScheduledTasks({ projects, agents, selectedProject, selectedAgent, prompt, openRequest, onOpenThread, onManageAgents, onRefreshAgents, portal }: {
   projects: Project[]; agents: Agent[]; selectedProject: string; selectedAgent: string;
   prompt: string; openRequest: number; onOpenThread: (projectId: string, threadId: string) => void;
   portal: RefObject<HTMLElement | null>;
+  onManageAgents: () => void;
+  onRefreshAgents: () => void;
 }) {
   const submitting = useRef(false);
+  const pickerArea = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Schedule[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -34,6 +39,8 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   const [editingId, setEditingId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [failureNotice, setFailureNotice] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
   const [seenRequest, setSeenRequest] = useState(openRequest);
   if (openRequest !== seenRequest) {
     setSeenRequest(openRequest);
@@ -41,6 +48,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
       setText(prompt);
       setProjectId(selectedProject);
       setAgentId(selectedAgent);
+      setShowHistory(true);
       setOpen(true);
     }
   }
@@ -61,10 +69,39 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
     const interval = window.setInterval(() => { void refresh().catch(() => {}); }, 10000);
     return () => { window.clearTimeout(timer); window.clearInterval(interval); };
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const closeOtherPickers = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      const active = target instanceof Element ? target.closest("details") : null;
+      pickerArea.current?.querySelectorAll("details[open]").forEach(picker => {
+        if (picker !== active) picker.removeAttribute("open");
+      });
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") pickerArea.current?.querySelectorAll("details[open]").forEach(picker => picker.removeAttribute("open"));
+    };
+    document.addEventListener("pointerdown", closeOtherPickers);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => { document.removeEventListener("pointerdown", closeOtherPickers); document.removeEventListener("keydown", closeOnEscape); };
+  }, [open]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void workspaceRequest<Notice[]>("notifications").then(rows => {
+        const failed = rows.find(row => row.kind === "failed");
+        if (failed && localStorage.getItem("readcode.schedule.notice") !== failed.id) {
+          localStorage.setItem("readcode.schedule.notice", failed.id);
+          setFailureNotice(failed.text);
+        }
+      }).catch(() => {});
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
-    if (!text.trim() || !projectId || !agentId || !time) { setError("Complete every required field."); return; }
+    if (!text.trim() || !projectId || !agentId || !date || !time) { setError("Complete every required field."); return; }
     submitting.current = true;
     setBusy(true); setError(""); setSuccess("");
     try {
@@ -86,9 +123,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
     catch (problem) { setError((problem as Error).message); }
   }
   return <div className="workspace-schedule">
-    <button type="button" className="workspace-quiet" onClick={() => {
-      setText(prompt); setProjectId(selectedProject); setAgentId(selectedAgent); changeOpen(true);
-    }}>Schedule agent task</button>
+    {failureNotice && <div className="workspace-schedule-failure" role="alert"><span>{failureNotice}</span><button type="button" aria-label="Dismiss scheduled task error" onClick={() => setFailureNotice("")}>×</button></div>}
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Portal container={portal}>
         <Dialog.Backdrop className="workspace-source-backdrop workspace-project-source-backdrop" />
@@ -97,27 +132,19 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
             <Dialog.Title>Schedule agent task</Dialog.Title>
             <Dialog.Close className="workspace-icon" aria-label="Close scheduled tasks" disabled={busy}><XIcon size={17} /></Dialog.Close>
           </div>
-          <div className="workspace-schedule-body">
+          <div className="workspace-schedule-body" ref={pickerArea}>
       <form className="workspace-stack workspace-source-form workspace-schedule-form" onSubmit={create}>
         <label>Prompt<textarea required maxLength={12000} rows={4} value={text} disabled={busy} onChange={event => setText(event.target.value)} /></label>
-        <div className="workspace-schedule-grid"><label>Execution date<input required type="date" value={date} disabled={busy} onChange={event => setDate(event.target.value)} /></label>
+        <div className="workspace-schedule-grid"><ScheduleDatePicker value={date} disabled={busy} onChange={setDate} />
           <div className="workspace-schedule-time"><span>Execution time</span><details><summary aria-label="Choose execution time">{time || "Choose time"}</summary><div className="workspace-schedule-time-columns">{[24, 60].map((count, column) => <div key={count} role="group" aria-label={column ? "Minutes" : "Hours"}>{Array.from({ length: count }, (_, value) => { const part = String(value).padStart(2, "0"); const selected = time.split(":"); return <button key={part} type="button" aria-pressed={selected[column] === part} disabled={busy} onClick={event => { const next = column ? `${selected[0] || "00"}:${part}` : `${part}:${selected[1] || "00"}`; setTime(next); event.currentTarget.scrollIntoView({ block: "nearest", behavior: "smooth" }); }}>{part}</button>; })}</div>)}</div></details></div></div>
-        <div className="workspace-schedule-grid"><label>Timezone<select required value={zone} disabled={busy} onChange={event => setZone(event.target.value)}>
-          {[...new Set([zone, "UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London"])].map(value => <option key={value}>{value}</option>)}
-        </select></label><label>Repeat<select value={repeat} disabled={busy} onChange={event => setRepeat(event.target.value)}>
-          <option value="once">One time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-        </select></label></div>
-        <label>Repository<select required value={projectId} disabled={busy} onChange={event => setProjectId(event.target.value)}>
-          <option value="">Choose repository</option>{projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </select></label>
-        <label>Model<select required value={agentId} disabled={busy} onChange={event => setAgentId(event.target.value)}>
-          <option value="">Choose model</option>{agents.filter(agent => agent.available).map(agent => <option key={agent.id} value={agent.id}>{agent.label}</option>)}
-        </select></label>
+        <div className="workspace-schedule-grid"><SchedulePicker label="Timezone" value={zone} disabled={busy} onChange={setZone} placeholder="Choose timezone" options={[...new Set([zone, "UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London"])].map(value => ({ value, label: value }))} /><SchedulePicker label="Repeat" value={repeat} disabled={busy} onChange={setRepeat} placeholder="Choose repeat" options={[{ value: "once", label: "One time" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} /></div>
+        <SchedulePicker label="Repository" value={projectId} disabled={busy} onChange={setProjectId} placeholder="Choose repository" options={projects.map(project => ({ value: project.id, label: project.name }))} />
+        <div className="workspace-schedule-field"><span>Model</span><ModelPicker agents={agents} error="" selectedId={agentId} locked={busy} schedule onUnavailable={setError} onSelect={id => { setError(""); setAgentId(id); }} onManageAgents={() => { changeOpen(false); onManageAgents(); }} onConnected={onRefreshAgents} /></div>
         <button className="workspace-action" type="submit" disabled={busy}>{busy ? "Saving…" : editingId ? "Save changes" : "Schedule task"}</button>
       </form>
       {error && <p role="alert" className="workspace-alert">{error}</p>}
       {success && <p role="status" className="workspace-repo-notice">{success}</p>}
-      <h3>Scheduled tasks</h3>
+      {showHistory && <><h3>Scheduled tasks</h3>
       {items.map(item => <article key={item.id} className="workspace-schedule-item">
         <strong>{item.prompt}</strong><small>{projects.find(project => project.id === item.project_id)?.name ?? "Repository"} · {item.status} · {item.recurrence}</small>
         <small>Next: {item.run_at ? new Date(item.run_at).toLocaleString() : "None"} · Created: {new Date(item.created_at).toLocaleDateString()}</small>
@@ -137,7 +164,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
         {runs[item.id]?.map(run => <div key={run.id}><small>{run.state} · attempt {run.attempts}</small><p>{run.result}</p>
           {run.thread_id && <button className="workspace-quiet" type="button" onClick={() => { onOpenThread(item.project_id, run.thread_id!); changeOpen(false); }}>Open conversation</button>}</div>)}
       </article>)}
-      {notices.length > 0 && <><h3>Notifications</h3>{notices.slice(0, 10).map(notice => <p key={notice.id}>{notice.text} · {new Date(notice.created_at).toLocaleString()}</p>)}</>}
+      {notices.length > 0 && <><h3>Notifications</h3>{notices.slice(0, 10).map(notice => <p key={notice.id}>{notice.text} · {new Date(notice.created_at).toLocaleString()}</p>)}</>}</>}
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

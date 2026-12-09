@@ -27,7 +27,7 @@ function modelName(agent: Agent) {
   return agent.model;
 }
 
-export default function ModelPicker({ agents, error, selectedId, locked, onSelect, onManageAgents, onConnected, openRequest = 0 }: {
+export default function ModelPicker({ agents, error, selectedId, locked, onSelect, onManageAgents, onConnected, openRequest = 0, schedule = false, onUnavailable }: {
   agents: Agent[] | null;
   error: string;
   selectedId: string;
@@ -36,6 +36,8 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   onManageAgents: () => void;
   onConnected: () => void;
   openRequest?: number;
+  schedule?: boolean;
+  onUnavailable?: (message: string) => void;
 }) {
   const portalContainer = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -65,6 +67,10 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   const disconnectedServices = options.filter(agent => (agent.id === "cursor" || agent.id === "copilot") && !agent.available);
 
   function choose(agent: Agent) {
+    if (schedule && (!agent.available || agent.id === "cursor" || agent.id === "copilot")) {
+      onUnavailable?.(agent.available ? "Scheduled tasks currently require an API model." : `${agent.label} is unavailable. Connect it in Agent setup before scheduling.`);
+      return;
+    }
     if (!agent.available) {
       if (agent.id === "cursor") { setShowCursorForm(true); setConnectError(""); }
       else if (agent.id === "copilot") router.push("/api/account/oauth/github?mode=connect");
@@ -89,7 +95,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
     finally { setConnecting(false); }
   }
 
-  return <div className="workspace-model-control" ref={portalContainer}>
+  return <div className={schedule ? "workspace-model-control workspace-schedule-model-control" : "workspace-model-control"} ref={portalContainer}>
     <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); } }}>
       <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
         <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} weight="bold" />
@@ -129,7 +135,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
                   </button></li>)}</ul>
                 </section>}
               </div>
-              <div className="workspace-model-scope"><span>Use this model for</span><div role="group" aria-label="Model scope"><button type="button" aria-pressed={scope === "this"} onClick={() => setScope("this")}>This bot</button><button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All bots</button></div></div>
+              {!schedule && <div className="workspace-model-scope"><span>Use this model for</span><div role="group" aria-label="Model scope"><button type="button" aria-pressed={scope === "this"} onClick={() => setScope("this")}>This bot</button><button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All bots</button></div></div>}
               <div className="workspace-model-footer"><button type="button" onClick={() => { setOpen(false); onManageAgents(); }}><PlusIcon size={17} aria-hidden="true" />More providers or use an API key<ArrowRightIcon size={15} aria-hidden="true" /></button></div>
             </>}
           </Popover.Popup>
