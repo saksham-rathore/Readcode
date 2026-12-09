@@ -163,12 +163,14 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
   const wasExpanded = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [pinned, setPinned] = useState(false);
-  useEffect(() => {
-    if (open && active) heading.current?.focus({ preventScroll: true });
-  }, [open, active]);
-  useEffect(() => {
+  const [previousPanel, setPreviousPanel] = useState({ open, active });
+  if (previousPanel.open !== open || previousPanel.active !== active) {
+    setPreviousPanel({ open, active });
     if (!open) { setExpanded(false); setPinned(false); }
     else if (active) setExpanded(true);
+  }
+  useEffect(() => {
+    if (open && active) heading.current?.focus({ preventScroll: true });
   }, [open, active]);
 
   const showExpanded = Boolean(active) || expanded || pinned;
