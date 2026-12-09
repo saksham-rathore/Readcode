@@ -950,7 +950,7 @@ export default function Workspace() {
               </div>
             </div>
           </form>
-          <ScheduledTasks projects={projects} agents={agents ?? []} selectedProject={projectId} selectedAgent={agentId} prompt={prompt} openRequest={scheduleRequest}
+          <ScheduledTasks projects={projects} agents={agents ?? []} selectedProject={projectId} selectedAgent={agentId} prompt={prompt} openRequest={scheduleRequest} portal={shell}
             onOpenThread={(project, thread) => { setProjectId(project); setThreadId(thread); }} />
         </section>
 
