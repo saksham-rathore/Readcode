@@ -22,6 +22,7 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         async with self.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
         sessions = async_sessionmaker(self.engine, expire_on_commit=False)
+        self.sessions = sessions
         async def database():
             async with sessions() as session:
                 yield session
@@ -89,3 +90,43 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         for path in (p + "/threads", t, t + "/files", t + "/checkpoints"):
             await self.request("GET", path, status=404)
         self.assertEqual(await self.request("GET", "/v1/projects"), [])
+
+    async def test_schedule_create_edit_cancel_and_ownership(self):
+        from datetime import datetime, timedelta, timezone
+        from pydantic import SecretStr
+        from app.model_providers import Model
+        from unittest.mock import AsyncMock
+        from app.repository import Repository
+        from app import scheduled_jobs
+        agent = await self.request("POST", "/v1/workspace/agents", {
+            "label": "Audit", "model": "test", "base_url": "https://example.com/v1", "api_key": "dummy-test-only"
+        }, 201)
+        project = await self.request("POST", "/v1/workspace/project-sources", {"source": "new", "name": "Scheduled"}, 201)
+        payload = {"project_id": project["id"], "agent_id": agent["id"], "prompt": "Inspect repository",
+                   "run_at": (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(), "timezone": "UTC", "recurrence": "daily"}
+        task = await self.request("POST", "/v1/workspace/schedules", payload, 201)
+        self.assertEqual(task["status"], "SCHEDULED")
+        self.assertEqual(len(await self.request("GET", "/v1/workspace/schedules")), 1)
+        payload["prompt"] = "Review code"
+        changed = await self.request("POST", f"/v1/workspace/schedules/{task['id']}/edit", payload)
+        self.assertEqual(changed["prompt"], "Review code")
+        await self.request("POST", f"/v1/workspace/schedules/{task['id']}/pause", {})
+        await self.request("POST", f"/v1/workspace/schedules/{task['id']}/resume", {})
+        await self.request("POST", f"/v1/workspace/schedules/{task['id']}/run", {})
+        with patch.object(scheduled_jobs, "SessionLocal", self.sessions), patch.object(
+            scheduled_jobs, "require_agent", AsyncMock(return_value=Model("Audit", "test", "https://example.com/v1", SecretStr("dummy")))
+        ), patch.object(scheduled_jobs, "complete_with_tools", AsyncMock(return_value=__import__("app.model_providers", fromlist=["Completion"]).Completion("Reviewed", 5, 3))):
+            async with self.sessions() as db:
+                await scheduled_jobs.enqueue_due(db)
+                run_id = await scheduled_jobs.claim_next(db)
+                self.assertIsNotNone(run_id)
+                self.assertIsNone(await scheduled_jobs.claim_next(db))
+            await scheduled_jobs.execute_run(run_id, None)
+        runs = await self.request("GET", f"/v1/workspace/schedules/{task['id']}/runs")
+        self.assertEqual(runs[0]["state"], "COMPLETED")
+        self.assertEqual(runs[0]["result"], "Reviewed")
+        self.assertEqual(len(await self.request("GET", "/v1/workspace/notifications")), 2)
+        other = await self.request("POST", "/v1/auth/sign-up", {"email": "second@example.com", "password": "AuditPassword123"}, 201)
+        self.client.headers["Authorization"] = "Bearer " + other["token"]
+        await self.request("GET", f"/v1/workspace/schedules/{task['id']}/runs", status=404)
+        self.assertEqual(await self.request("GET", "/v1/workspace/schedules"), [])

@@ -8,7 +8,8 @@ import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ResponseProgress } from "./ResponseProgress";
 import { StreamingMessageContent } from "./StreamingMessageContent";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
-import { streamWorkspaceChat, workspaceRequest, type Agent, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
+import { streamWorkspaceChat, workspaceRequest, type Agent, type AgentExecution, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
+import ScheduledTasks from "./ScheduledTasks";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
 import ProjectSourcePicker from "./ProjectSourcePicker";
@@ -138,6 +139,7 @@ export default function Workspace() {
   const [savingMessage, setSavingMessage] = useState(false);
   const [branchingMessageId, setBranchingMessageId] = useState("");
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
+  const [executions, setExecutions] = useState<Record<string, AgentExecution | null>>({});
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
@@ -157,6 +159,7 @@ export default function Workspace() {
   const [repoRefresh, setRepoRefresh] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(true);
   const [showProfile, setShowProfile] = useState(false);
+  const [scheduleRequest, setScheduleRequest] = useState(0);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
   const [showTerminal, setShowTerminal] = useState(false);
   const [navigation, setNavigation] = useState<Array<{ projectId: string; threadId: string }>>([]);
@@ -191,6 +194,39 @@ export default function Workspace() {
   const editingMessage = history?.messages.find(item => item.id === editingMessageId && item.role === "user");
   const threadPending = pending[threadId];
   const streamingReply = streamingReplies[threadId] ?? "";
+  const execution = executions[threadId];
+  const previousExecutionState = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!threadId) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const result = await workspaceRequest<AgentExecution | null>(`threads/${threadId}/execution`, undefined, controller.signal);
+        if (!controller.signal.aborted) {
+          const previous = previousExecutionState.current[threadId];
+          previousExecutionState.current[threadId] = result?.state ?? "COMPLETED";
+          setExecutions(items => ({ ...items, [threadId]: result }));
+          if (previous === "RUNNING" && !result) {
+            void workspaceRequest<History>(`threads/${threadId}`).then(history => {
+              if (!controller.signal.aborted) setHistories(items => ({ ...items, [threadId]: history }));
+            }).catch(() => {});
+            setRepoRefresh(value => value + 1);
+          }
+        }
+      } catch { /* Keep the last known state during a transient network error. */ }
+      finally { if (!controller.signal.aborted) timer = setTimeout(load, 5000); }
+    }
+    void load();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [threadId]);
+  async function controlExecution(action: "cancel" | "snooze" | "resume") {
+    if (!execution) return;
+    try {
+      const result = await workspaceRequest<AgentExecution>(`threads/${threadId}/execution/${execution.id}/${action}`, {});
+      setExecutions(items => ({ ...items, [threadId]: result }));
+    } catch (problem) { setChatErrors(items => ({ ...items, [threadId]: (problem as Error).message })); }
+  }
   useEffect(() => {
     if (!history) return;
     const loaded: Record<string, number> = {};
@@ -656,7 +692,7 @@ export default function Workspace() {
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
       await streamWorkspaceChat({ conversation_id: activeId, prompt: text, ...(pushToken && { github_token: pushToken }) }, chunk => {
         setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
-      }, controller.signal);
+      }, controller.signal, result => setExecutions(items => ({ ...items, [activeId]: result })));
       setRemoteRuns(items => items.filter(item => item !== activeId));
       window.dispatchEvent(new Event("readcode:usage-updated"));
       setRepoRefresh(value => value + 1);
@@ -775,6 +811,7 @@ export default function Workspace() {
           {renderThreads(visibleThreads)}
           {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
         </div>
+        <button type="button" className="workspace-quiet workspace-schedule-sidebar" onClick={() => setScheduleRequest(value => value + 1)}>Scheduled Tasks</button>
         <button type="button" className="workspace-user-footer" aria-label="Open your profile and agent setup" onClick={() => { setShowProfile(true); setShowNav(false); }}>
           <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
           <span className="workspace-user-footer-copy"><strong>{account?.display_name || account?.email?.split("@")[0] || "Your account"}</strong><small>Profile and agent setup</small></span>
@@ -860,6 +897,12 @@ export default function Workspace() {
             </form>
           </aside>}
           <form className="workspace-composer" onSubmit={send}>
+            {execution && execution.state !== "RUNNING" && !execution.snoozed && <div className="workspace-usage-banner" role="status">
+              <strong>Usage limit reached</strong>
+              <span>{execution.state === "RESUME_SCHEDULED" && execution.reset_at ? `Resumes ${new Date(execution.reset_at).toLocaleString()}` : "Resume manually when your provider is available"}</span>
+              <div><button type="button" onClick={() => void controlExecution(execution.state === "RESUME_SCHEDULED" ? "cancel" : "resume")}>{execution.state === "RESUME_SCHEDULED" ? "Cancel auto-resume" : "Resume now"}</button>
+                {execution.state === "RESUME_SCHEDULED" && execution.reset_at && <button type="button" onClick={() => void controlExecution("snooze")}>Snooze until reset</button>}</div>
+            </div>}
             {chatErrors[draftId] && <p className="workspace-alert" role="alert">{chatErrors[draftId]}</p>}
             {micError && <p className="workspace-alert" role="alert">{micError}</p>}
             {setupPrompt && <div className="workspace-setup-popup" role="alert" aria-live="assertive">
@@ -907,6 +950,8 @@ export default function Workspace() {
               </div>
             </div>
           </form>
+          <ScheduledTasks projects={projects} agents={agents ?? []} selectedProject={projectId} selectedAgent={agentId} prompt={prompt} openRequest={scheduleRequest}
+            onOpenThread={(project, thread) => { setProjectId(project); setThreadId(thread); }} />
         </section>
 
         {project && <div className="workspace-repo-slot" hidden={!showRepo}>

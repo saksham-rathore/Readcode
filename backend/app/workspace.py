@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Annotated, Literal
 import asyncio
 import base64
@@ -5,6 +7,8 @@ import binascii
 import json
 from pathlib import PureWindowsPath
 from uuid import UUID, uuid4
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -17,7 +21,8 @@ from .config import get_settings
 from .model_providers import complete, model_catalog
 from .custom_agents import cipher, public_id, require_agent
 from .model_usage import UsageSummary, summarize_usage, usage_record
-from .models import Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, ModelPreference, Project, ProviderConnection, SideConversation, WorkspaceActivity, now_utc
+from .models import AgentExecution, Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, ModelPreference, Project, ProviderConnection, SideConversation, WorkspaceActivity, ScheduledTask, ScheduledRun, ScheduledNotification, now_utc
+from .execution_resume import execution_view, resume_one
 from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .pr_review import ApplyEdit, PublishComment, RetryCI, ReviewHost, ReviewRepository, ReviewRequest, Suggestion, edited_content, revision
 from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
@@ -26,6 +31,158 @@ from .workspace_actions import ActionRequest, ActionResult, run_action
 from .workspace_activity import APPROVAL_DURATION, finish_activity, recent_activity, record_activity
 
 router = APIRouter(prefix="/v1/workspace")
+
+
+class ScheduleInput(BaseModel):
+    project_id: UUID
+    agent_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    prompt: str = Field(min_length=1, max_length=12000, pattern=r"\S")
+    run_at: datetime
+    timezone: str = Field(max_length=64)
+    recurrence: Literal["once", "daily", "weekly", "monthly"] = "once"
+
+
+def schedule_details(task: ScheduledTask, last_result: str | None = None):
+    return {"id": task.id, "project_id": task.project_id, "agent_id": task.agent_id,
+            "prompt": task.prompt, "run_at": task.next_run_at, "timezone": task.timezone,
+            "recurrence": task.recurrence, "status": task.status,
+            "last_run_id": task.last_run_id, "last_result": last_result,
+            "created_at": task.created_at, "updated_at": task.updated_at}
+
+
+@router.get("/schedules")
+async def list_schedules(owner: Owner, db: Database):
+    rows = await db.execute(select(ScheduledTask, ScheduledRun.result).outerjoin(
+        ScheduledRun, ScheduledRun.id == ScheduledTask.last_run_id
+    ).where(ScheduledTask.owner_id == owner).order_by(ScheduledTask.created_at.desc()).limit(100))
+    return [schedule_details(task, result) for task, result in rows]
+
+
+@router.post("/schedules", status_code=201)
+async def create_schedule(payload: ScheduleInput, owner: Owner, db: Database):
+    count = await db.scalar(select(func.count()).select_from(ScheduledTask).where(
+        ScheduledTask.owner_id == owner, ScheduledTask.status.in_(("SCHEDULED", "QUEUED", "RUNNING", "PAUSED"))))
+    if count >= 25:
+        raise HTTPException(429, "You can have up to 25 active scheduled tasks.")
+    project = await owned_project(payload.project_id, owner, db)
+    model = await require_agent(db, owner, get_settings(), payload.agent_id)
+    if model.protocol not in {"openai", "anthropic"}:
+        raise HTTPException(422, "Scheduled tasks currently require an API model.")
+    try:
+        ZoneInfo(payload.timezone)
+    except ZoneInfoNotFoundError:
+        raise HTTPException(422, "Choose a valid timezone.") from None
+    local = payload.run_at.replace(tzinfo=ZoneInfo(payload.timezone)) if payload.run_at.tzinfo is None else payload.run_at
+    when = local.astimezone(timezone.utc)
+    if payload.run_at.tzinfo is None and when.astimezone(ZoneInfo(payload.timezone)).replace(tzinfo=None) != payload.run_at:
+        raise HTTPException(422, "This local time does not exist in the selected timezone.")
+    if when <= now_utc():
+        raise HTTPException(422, "Choose a future execution time.")
+    if not project.repository_url and not Repository(project.id).imported:
+        raise HTTPException(409, "Connect or import a repository first.")
+    task = ScheduledTask(owner_id=owner, project_id=project.id, agent_id=payload.agent_id,
+        prompt=payload.prompt.strip(), timezone=payload.timezone, recurrence=payload.recurrence,
+        status="SCHEDULED", next_run_at=when)
+    db.add(task)
+    await db.commit()
+    return schedule_details(task)
+
+
+@router.post("/schedules/{schedule_id}/edit")
+async def edit_schedule(schedule_id: UUID, payload: ScheduleInput, owner: Owner, db: Database):
+    task = await db.scalar(select(ScheduledTask).where(ScheduledTask.id == str(schedule_id), ScheduledTask.owner_id == owner).with_for_update())
+    if not task:
+        raise HTTPException(404, "Scheduled task not found.")
+    if task.status not in {"SCHEDULED", "PAUSED"}:
+        raise HTTPException(409, "Only pending schedules can be edited.")
+    project = await owned_project(payload.project_id, owner, db)
+    model = await require_agent(db, owner, get_settings(), payload.agent_id)
+    if model.protocol not in {"openai", "anthropic"}:
+        raise HTTPException(422, "Scheduled tasks currently require an API model.")
+    try:
+        zone = ZoneInfo(payload.timezone)
+    except ZoneInfoNotFoundError:
+        raise HTTPException(422, "Choose a valid timezone.") from None
+    local = payload.run_at.replace(tzinfo=zone) if payload.run_at.tzinfo is None else payload.run_at
+    when = local.astimezone(timezone.utc)
+    if when <= now_utc():
+        raise HTTPException(422, "Choose a future execution time.")
+    if not project.repository_url and not Repository(project.id).imported:
+        raise HTTPException(409, "Connect or import a repository first.")
+    task.project_id = project.id
+    task.agent_id = payload.agent_id
+    task.prompt = payload.prompt.strip()
+    task.timezone = payload.timezone
+    task.recurrence = payload.recurrence
+    task.next_run_at = when
+    task.updated_at = now_utc()
+    await db.commit()
+    return schedule_details(task)
+
+
+@router.post("/schedules/{schedule_id}/{action}")
+async def control_schedule(schedule_id: UUID, action: Literal["cancel", "pause", "resume", "run"], owner: Owner, db: Database):
+    task = await db.scalar(select(ScheduledTask).where(ScheduledTask.id == str(schedule_id), ScheduledTask.owner_id == owner).with_for_update())
+    if not task:
+        raise HTTPException(404, "Scheduled task not found.")
+    if action == "cancel" and task.status not in {"COMPLETED", "CANCELLED"}:
+        task.status = "CANCELLED"
+    elif action == "pause" and task.status == "SCHEDULED":
+        task.status = "PAUSED"
+    elif action == "resume" and task.status in {"PAUSED", "FAILED"}:
+        task.status = "SCHEDULED"
+    elif action == "run" and task.status in {"SCHEDULED", "PAUSED", "FAILED"}:
+        task.next_run_at = now_utc()
+        task.status = "SCHEDULED"
+    else:
+        raise HTTPException(409, "This schedule cannot be changed in its current state.")
+    task.updated_at = now_utc()
+    await db.commit()
+    return schedule_details(task)
+
+
+@router.get("/schedules/{schedule_id}/runs")
+async def schedule_runs(schedule_id: UUID, owner: Owner, db: Database):
+    task = await db.scalar(select(ScheduledTask).where(ScheduledTask.id == str(schedule_id), ScheduledTask.owner_id == owner))
+    if not task:
+        raise HTTPException(404, "Scheduled task not found.")
+    rows = await db.scalars(select(ScheduledRun).where(ScheduledRun.task_id == task.id).order_by(ScheduledRun.created_at.desc()).limit(50))
+    return [{"id": row.id, "state": row.state, "attempts": row.attempts, "thread_id": row.thread_id,
+             "result": row.result, "created_at": row.created_at, "finished_at": row.finished_at} for row in rows]
+
+
+@router.get("/notifications")
+async def scheduled_notifications(owner: Owner, db: Database):
+    rows = await db.scalars(select(ScheduledNotification).where(ScheduledNotification.owner_id == owner).order_by(ScheduledNotification.created_at.desc()).limit(50))
+    return [{"id": row.id, "kind": row.kind, "text": row.text, "created_at": row.created_at} for row in rows]
+
+
+@router.get("/threads/{thread_id}/execution")
+async def current_execution(thread: ThreadAccess, db: Database):
+    row = await db.scalar(select(AgentExecution).where(AgentExecution.thread_id == thread.id).order_by(AgentExecution.updated_at.desc()).limit(1))
+    return execution_view(row) if row and row.state not in {"COMPLETED", "FAILED"} else None
+
+
+@router.post("/threads/{thread_id}/execution/{execution_id}/{action}")
+async def control_execution(thread: ThreadAccess, execution_id: UUID,
+                            action: Literal["cancel", "snooze", "resume"], db: Database, request: Request):
+    row = await db.scalar(select(AgentExecution).where(
+        AgentExecution.id == str(execution_id), AgentExecution.thread_id == thread.id).with_for_update())
+    if not row:
+        raise HTTPException(404, "Execution not found.")
+    if action == "cancel" and row.state in {"RESUME_SCHEDULED", "PAUSED_USAGE_LIMIT", "RUNNING"}:
+        row.state = "PAUSED_MANUAL"
+    elif action == "snooze" and row.state == "RESUME_SCHEDULED" and row.reset_at:
+        row.snoozed = True
+    elif action == "resume" and row.state in {"PAUSED_MANUAL", "PAUSED_USAGE_LIMIT"}:
+        row.state = "RESUME_SCHEDULED"
+        row.reset_at = now_utc()
+        row.snoozed = False
+    else:
+        raise HTTPException(409, "This action is unavailable for the current execution state.")
+    row.updated_at = now_utc()
+    await db.commit()
+    return execution_view(row)
 THREAD_AVATARS = ("clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star")
 
 

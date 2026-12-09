@@ -6,11 +6,12 @@ const reviewRoute = `threads/${uuid}/pull-requests/[1-9][0-9]{0,9}/review`;
 const checksRoute = `projects/${uuid}/pull-requests/[1-9][0-9]{0,9}/checks`;
 const messageEditRoute = `threads/${uuid}/messages/${uuid}/edit`;
 const messageBranchRoute = `threads/${uuid}/messages/${uuid}/branch`;
+const executionActionRoute = `threads/${uuid}/execution/${uuid}/(?:cancel|snooze|resume)`;
 const readRoutes = new RegExp(
-  `^(agents|model-preference|usage|activity|projects|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat))?|${reviewRoute}|${checksRoute})$`,
+  `^(agents|model-preference|usage|activity|projects|schedules(?:/${uuid}/runs)?|notifications|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat|execution))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(agents|model-preference|connections/cursor|project-sources|projects|chat(?:/stream)?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${messageEditRoute}|${messageBranchRoute}|${reviewRoute})$`,
+  `^(agents|model-preference|connections/cursor|project-sources|projects|chat(?:/stream)?|schedules(?:/${uuid}/(?:cancel|pause|resume|run|edit))?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${executionActionRoute}|${messageEditRoute}|${messageBranchRoute}|${reviewRoute})$`,
 );
 
 function error(message: string, status: number) {

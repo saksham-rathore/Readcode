@@ -35,6 +35,12 @@ $env:OPENAI_API_KEY = "your-key"
 docker compose up --build
 ```
 
+## Scheduled agent tasks
+
+Scheduled tasks use PostgreSQL queue rows and a separate `worker` container in `docker-compose.yml`. Run the API, worker, database, and shared workspace volume on an always-on VPS to keep tasks running when a browser or laptop is closed. Run `alembic upgrade head` before starting the worker. Keep the worker and API on the same persistent `WORKSPACE_DIR`, and give both the same model configuration and `CUSTOM_AGENT_ENCRYPTION_KEY`. The worker creates a new thread and `readcode/<thread-id>` branch for each occurrence, saves a checkpoint, and leaves changes for review; it does not push or merge.
+
+The scheduler supports one-time, daily, weekly, and monthly local-time recurrence and stores started, completed, and failed notifications. A PostgreSQL lease lets another worker recover an interrupted run. The existing agent file tools are reused. Private GitHub cloning, dependency installation, and arbitrary terminal/test commands require a dedicated credential flow and an isolated command sandbox; these are not enabled for scheduled tasks. Do not claim unattended private-repository builds until those services are configured and tested on the VPS.
+
 ## API surface
 
 - `GET /health/live` and `GET /health/ready`

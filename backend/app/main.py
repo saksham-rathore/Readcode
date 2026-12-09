@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 from datetime import datetime, timezone
 import json
 import logging
@@ -10,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from redis.asyncio import Redis
-from sqlalchemy import desc, select, text
+from sqlalchemy import desc, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import ACCOUNT_OWNER_PREFIX, Bearer, Database, authenticated_session, router as auth_router
@@ -26,7 +27,9 @@ from .chat_context import prepare_chat_context
 from .coding_agent import complete_with_tools
 from .repository import Repository
 from .model_usage import usage_record
-from .models import Conversation, ConversationTask, Message, Project, WorkspaceActivity
+from .models import AgentExecution, Conversation, ConversationTask, Message, Project, WorkspaceActivity, now_utc
+from .usage_limits import UsageLimit
+from .execution_resume import execution_view, resume_scheduler, resume_one
 from .schemas import ChatRequest, ChatResponse, ProjectCreate, ProjectRead
 
 settings = get_settings()
@@ -53,7 +56,16 @@ async def lifespan(_: FastAPI):
             await connection.run_sync(Base.metadata.create_all)
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True) if settings.redis_url else None
     app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(60, connect=5), limits=httpx.Limits(max_connections=200, max_keepalive_connections=40))
+    async with SessionLocal() as db:
+        await db.execute(update(AgentExecution).where(AgentExecution.state == "RUNNING").values(state="PAUSED_MANUAL"))
+        await db.commit()
+    scheduler = asyncio.create_task(resume_scheduler(app.state.http))
     yield
+    scheduler.cancel()
+    try:
+        await scheduler
+    except asyncio.CancelledError:
+        pass
     await app.state.http.aclose()
     if app.state.redis:
         await app.state.redis.aclose()
@@ -184,7 +196,7 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
         raise HTTPException(status_code=422, detail="Open a workspace thread before sending a message.")
     conversation = await session.scalar(select(Conversation).where(
         Conversation.id == payload.conversation_id, Conversation.owner_id == owner_id,
-    ))
+    ).with_for_update())
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     project = await session.scalar(select(Project).where(
@@ -210,6 +222,21 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
         system_prompt += " No worktree is connected to this thread; explain that a project repository must be connected or imported before editing."
     conversation_id, project_id, title = conversation.id, conversation.project_id, conversation.title
     repository_url = project.repository_url if project else None
+    existing = await session.scalar(select(AgentExecution).where(
+        AgentExecution.thread_id == conversation.id,
+        AgentExecution.state.in_(("RUNNING", "PAUSED_USAGE_LIMIT", "RESUME_SCHEDULED", "PAUSED_MANUAL")),
+    ))
+    if existing:
+        raise HTTPException(409, "This thread has a paused or running agent. Resume or cancel it first.")
+    execution = None
+    if repo and model.protocol in {"openai", "anthropic"}:
+        execution = AgentExecution(owner_id=owner_id, thread_id=conversation.id, agent_id=agent_id,
+            prompt=payload.prompt, system_prompt=system_prompt, repository_url=repository_url,
+            snapshot=json.dumps({"conversation": [*history, {"role": "user", "content": payload.prompt}],
+                "input_tokens": 0, "output_tokens": 0, "counted": False}), state="RUNNING")
+        session.add(execution)
+        await session.commit()
+    execution_id = execution.id if execution else None
     await session.rollback()
 
     def event_line(kind: str, **data: object) -> str:
@@ -221,11 +248,19 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                 async with record_activity(db, owner_id, project_id, conversation_id, agent_id, "agent", title):
                     completion: Completion | None = None
                     if repo:
+                        async def progress(snapshot):
+                            row = await db.get(AgentExecution, execution_id)
+                            if row.state != "RUNNING":
+                                raise HTTPException(409, "Execution was paused.")
+                            row.snapshot = json.dumps(snapshot)
+                            row.updated_at = now_utc()
+                            await db.commit()
                         completion = await complete_with_tools(
                             request.app.state.http, model, system_prompt,
                             [*history, {"role": "user", "content": payload.prompt}], repo,
                             repository_url,
                             payload.github_token.get_secret_value() if payload.github_token else None,
+                            progress=progress if execution_id else None,
                         )
                         yield event_line("delta", text=completion.text)
                     else:
@@ -245,10 +280,42 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
                     stored_thread = await db.get(Conversation, conversation_id)
                     if stored_thread:
                         stored_thread.updated_at = datetime.now(timezone.utc)
+                    if execution_id:
+                        row = await db.get(AgentExecution, execution_id)
+                        row.state = "COMPLETED"
                 yield event_line("done")
+            except UsageLimit as limit:
+                if repo and execution_id:
+                    try:
+                        if (await asyncio.to_thread(repo.changes))["status"]:
+                            await asyncio.to_thread(repo.checkpoint, "Pause at provider usage limit")
+                    except HTTPException:
+                        logging.getLogger(__name__).exception("Could not checkpoint paused execution")
+                async with SessionLocal() as paused_db:
+                    row = await paused_db.get(AgentExecution, execution_id) if execution_id else None
+                    if row:
+                        row.reset_at = limit.reset_at
+                        row.state = "RESUME_SCHEDULED" if limit.reset_at else "PAUSED_USAGE_LIMIT"
+                        row.updated_at = now_utc()
+                        await paused_db.commit()
+                        yield event_line("usage_limit", **execution_view(row))
+                    else:
+                        yield event_line("error", message="Provider usage limit reached. Try again after its reset.")
             except HTTPException as error:
+                if execution_id:
+                    async with SessionLocal() as failed_db:
+                        row = await failed_db.get(AgentExecution, execution_id)
+                        if row.state == "RUNNING":
+                            row.state = "FAILED"
+                        await failed_db.commit()
                 yield event_line("error", message=error.detail)
             except Exception:
+                if execution_id:
+                    async with SessionLocal() as failed_db:
+                        row = await failed_db.get(AgentExecution, execution_id)
+                        if row.state == "RUNNING":
+                            row.state = "FAILED"
+                        await failed_db.commit()
                 logging.getLogger(__name__).exception("Streaming chat failed")
                 yield event_line("error", message="Could not finish the model response. Try again.")
 

@@ -10,6 +10,7 @@ from fastapi import HTTPException
 
 from .model_providers import Completion, Model, provider_http_error, read_completion
 from .repository import Repository, call_repository
+from .usage_limits import detect_usage_limit
 
 
 TOOL_PARAMETERS = {
@@ -91,6 +92,7 @@ async def complete_with_tools(
     client: httpx.AsyncClient, model: Model, system: str,
     messages: list[dict[str, str]], repo: Repository,
     repository_url: str | None = None, push_token: str | None = None,
+    progress=None, resume_state: dict | None = None,
 ) -> Completion:
     """Use the provider's native tool calls; keep all paths inside Repository."""
     if model.protocol == "cursor":
@@ -167,9 +169,10 @@ async def complete_with_tools(
         or (name == "create_checkpoint" and allow_checkpoint)
         or (name == "publish_branch" and allow_publish)
     }
-    conversation: list[dict] = list(messages)
-    input_tokens = output_tokens = 0
-    counted = False
+    conversation: list[dict] = resume_state["conversation"] if resume_state else list(messages)
+    input_tokens = resume_state.get("input_tokens", 0) if resume_state else 0
+    output_tokens = resume_state.get("output_tokens", 0) if resume_state else 0
+    counted = resume_state.get("counted", False) if resume_state else False
     for _ in range(16):
         if model.protocol == "anthropic":
             body = {
@@ -215,6 +218,9 @@ async def complete_with_tools(
                 output_tokens += usage.output_tokens
                 counted = True
         except httpx.HTTPStatusError as error:
+            limit = detect_usage_limit(error.response)
+            if limit:
+                raise limit from None
             raise provider_http_error(error.response.status_code) from None
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
             raise HTTPException(502, "The model provider returned no usable tool reply. Try again.") from None
@@ -238,4 +244,6 @@ async def complete_with_tools(
                     arguments = None
                 result = await run_tool(repo, call["function"]["name"], arguments, repository_url, push_token, allow_checkpoint, allow_publish)
                 conversation.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result)})
+        if progress:
+            await progress({"conversation": conversation, "input_tokens": input_tokens, "output_tokens": output_tokens, "counted": counted})
     raise HTTPException(502, "The coding agent reached its tool limit. Review the current diff before retrying.")

@@ -4,6 +4,7 @@ export type Agent = { id: string; label: string; model: string; available: boole
 export type Thread = { id: string; project_id: string; title: string; agent_id: string; avatar: import("@/components/ui/AgentAvatar").AgentShape; preview: string; preview_role: string | null; task_status: TaskStatus; updated_at: string };
 export type Message = { id: string; role: string; content: string; created_at: string };
 export type History = Thread & { messages: Message[] };
+export type AgentExecution = { id: string; state: string; reset_at: string | null; snoozed: boolean; reason: string };
 export type WorkspaceActivity = {
   id: string;
   project_id: string;
@@ -30,7 +31,7 @@ export async function workspaceRequest<T>(path: string, data?: object, signal?: 
   return result as T;
 }
 
-export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string; github_token?: string }, onDelta: (text: string) => void, signal?: AbortSignal): Promise<void> {
+export async function streamWorkspaceChat(data: { conversation_id: string; prompt: string; github_token?: string }, onDelta: (text: string) => void, signal?: AbortSignal, onUsageLimit?: (execution: AgentExecution) => void): Promise<void> {
   const response = await fetch("/api/workspace/chat/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -52,9 +53,10 @@ export async function streamWorkspaceChat(data: { conversation_id: string; promp
   let complete = false;
   function handleLine(line: string) {
     if (!line.trim()) return;
-    const event = JSON.parse(line) as { type: string; text?: string; message?: string };
+    const event = JSON.parse(line) as { type: string; text?: string; message?: string } & AgentExecution;
     if (event.type === "delta" && typeof event.text === "string") onDelta(event.text);
     if (event.type === "error") throw new Error(event.message || "The model response stopped.");
+    if (event.type === "usage_limit") { onUsageLimit?.(event); complete = true; }
     if (event.type === "done") complete = true;
   }
   try {
