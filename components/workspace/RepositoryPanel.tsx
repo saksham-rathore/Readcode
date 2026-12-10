@@ -161,14 +161,14 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
     <aside className="workspace-repo" aria-label="Repository tools" aria-busy={busy}>
       <div className="workspace-repo-heading">
         <span className="workspace-repo-heading-icon"><GitBranchIcon size={18} aria-hidden="true" /></span>
-        <div><h2>{threadId ? "Worktree" : "Repository"}</h2>{worktree?.branch && <code className="workspace-branch" title={worktree.branch}>{worktree.branch}</code>}</div>
+        <div><h2 title={worktree?.branch ?? undefined}>{threadId ? "Worktree" : "Repository"}</h2></div>
       </div>
       {notice && <p className="workspace-repo-notice" role="status">{notice}</p>}
       {worktree && !worktree.imported && !project.repository_url && <form className="workspace-stack" onSubmit={connect}>
         <label>Public repository URL<input name="repository_url" type="url" maxLength={2048} placeholder="https://github.com/owner/repo" required /><small>GitHub, GitLab.com, or Codeberg over HTTPS</small></label>
         <button className="workspace-action" disabled={busy}>{busy ? "Connecting…" : "Connect repository"}</button>
       </form>}
-      {project.repository_url && <p className="workspace-muted workspace-repo-url">{project.repository_url}</p>}
+      {project.repository_url && !worktree?.ready && <p className="workspace-muted workspace-repo-url">{project.repository_url}</p>}
       {!worktree && (notice
         ? <button className="workspace-quiet" onClick={() => { setNotice(""); setStatusAttempt(attempt => attempt + 1); }}>Retry connection</button>
         : <p className="workspace-muted" role="status">Checking repository…</p>)}
@@ -180,12 +180,12 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
           {(["files", "changes", "checkpoints"] as const).map(value => <button key={value} aria-pressed={tab === value} disabled={busy} onClick={() => onTabChange(value)}>{value}</button>)}
         </div>
         {tab === "files" && <div className="workspace-stack">
-          <label>Open file<select value={files.includes(file?.path ?? "") ? file?.path : ""} disabled={busy} onChange={event => read(event.target.value)}>
+          <select aria-label="Open file" value={files.includes(file?.path ?? "") ? file?.path : ""} disabled={busy} onChange={event => read(event.target.value)}>
             <option value="">Choose a file</option>{files.map(path => <option key={path}>{path}</option>)}
-          </select></label>
+          </select>
           <form className="workspace-inline" onSubmit={createFile}>
             <input name="path" aria-label="New file path" placeholder="New file path" maxLength={600} required />
-            <button className="workspace-quiet" disabled={busy}>New</button>
+            <button className="workspace-quiet" disabled={busy}>Create file</button>
           </form>
           {file && <form className="workspace-stack" onSubmit={saveFile}>
             <label>{file.path}<textarea className="workspace-editor" value={file.content} rows={12} maxLength={262144} disabled={busy} onChange={event => setFile({ ...file, content: event.target.value })} /></label>
@@ -195,16 +195,24 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
             </div>
           </form>}
         </div>}
-        {tab === "changes" && <div className="workspace-stack">
+        {tab === "changes" && <div className="workspace-stack workspace-repo-changes">
           <button className="workspace-quiet" disabled={busy} onClick={() => setDiffAttempt(attempt => attempt + 1)}>Refresh changes</button>
-          {diff && (diff.status ? <><pre className="workspace-diff">{diff.status}</pre><pre className="workspace-diff">{diff.diff || "No tracked changes to compare. New files are listed above."}</pre></> : <p className="workspace-muted">No changes in this worktree.</p>)}
+          {diff && (diff.status
+            ? <ul className="workspace-repo-changed-files">{diff.status.split("\n").filter(Boolean).map((line, index) => {
+              const match = line.match(/^(.{2})\s(.+)$/);
+              const code = match?.[1].trim() ?? "";
+              const label = code === "??" ? "New" : code.includes("D") ? "Deleted" : code.includes("R") ? "Renamed" : "Changed";
+              return <li key={`${line}:${index}`}><span>{label}</span><code>{match?.[2] ?? line}</code></li>;
+            })}</ul>
+            : !diff.diff && <p className="workspace-muted">No changes yet.</p>)}
+          {diff?.diff && <pre className="workspace-diff">{diff.diff}</pre>}
         </div>}
         {tab === "checkpoints" && <div className="workspace-checkpoints">
           <section className="workspace-repo-section">
             <h3>Create checkpoint</h3>
             <form className="workspace-inline" onSubmit={saveCheckpoint}>
               <input aria-label="Commit message" name="title" placeholder="Describe your changes" maxLength={120} required />
-              <button className="workspace-action" disabled={busy}>Commit</button>
+              <button className="workspace-action" disabled={busy}>Create</button>
             </form>
           </section>
           <section className="workspace-repo-section">
@@ -212,7 +220,7 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
             <select aria-label="Choose a checkpoint" value={target} disabled={busy} onChange={event => setTarget(event.target.value)}>
               <option value="">Choose a checkpoint</option>{checkpoints.map(item => <option key={item.id} value={item.id}>{item.id.slice(0, 7)} · {item.title}</option>)}
             </select>
-            <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore changes</button>
+            <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore checkpoint</button>
           </section>
           {project.repository_url?.startsWith("https://github.com/") && <form className="workspace-repo-section" onSubmit={publish}>
             <h3>Publish to GitHub</h3>

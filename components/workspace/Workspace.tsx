@@ -2,7 +2,7 @@
 
 import { useTransientText } from "./useTransientText";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon, XIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -171,7 +171,7 @@ export default function Workspace() {
   const [showProfile, setShowProfile] = useState(false);
   const [scheduleRequest, setScheduleRequest] = useState(0);
   const [activeSurface, setActiveSurface] = useState<ShortcutKey | null>(null);
-  const [showTerminal, setShowTerminal] = useState(false);
+  const [featureWidth, setFeatureWidth] = useState(320);
   const [navigation, setNavigation] = useState<Array<{ projectId: string; threadId: string }>>([]);
   const [navigationIndex, setNavigationIndex] = useState(-1);
   const [detailsThreadId, setDetailsThreadId] = useState("");
@@ -651,10 +651,6 @@ export default function Workspace() {
 
   function selectSurface(key: ShortcutKey) {
     switch (key) {
-      case "T":
-        setShowTerminal(true);
-        setShowShortcuts(false);
-        break;
       case "F":
       case "D":
         setRepoTab(key === "F" ? "files" : "changes");
@@ -664,6 +660,13 @@ export default function Workspace() {
       default:
         setActiveSurface(key);
     }
+  }
+
+  function resizeFeature(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const bounds = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (!bounds) return;
+    setFeatureWidth(Math.max(260, Math.min(720, bounds.width - 80, bounds.right - event.clientX)));
   }
 
   function closeShortcuts() {
@@ -861,7 +864,7 @@ export default function Workspace() {
         </div>
       </header>
 
-      <div className="workspace-layout">
+      <div className="workspace-layout" style={{ "--workspace-feature-width": `${featureWidth}px` } as CSSProperties}>
         {notice && <p className="workspace-alert workspace-notice" role="alert">{notice}</p>}
         <section className="workspace-chat" aria-label="Coding chat" data-empty={!thread || history?.messages.length === 0}>
           {account && <button type="button" className="workspace-identity-pill" aria-label="Open Readcode sidebar" onClick={() => { setShowShortcuts(true); setActiveSurface(null); }}>
@@ -980,6 +983,7 @@ export default function Workspace() {
         </section>
 
         {project && <div className="workspace-repo-slot" hidden={!showRepo}>
+          <button type="button" className="workspace-icon workspace-repo-back" aria-label="Back to shortcuts" title="Back to shortcuts" onClick={() => { setRepoPreference(false); setShowShortcuts(true); setActiveSurface(null); }}><ArrowLeftIcon size={17} /></button>
           <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} refreshKey={repoRefresh} tab={repoTab} onTabChange={setRepoTab} onConnect={updated => {
             setProjects(items => items.map(item => item.id === updated.id ? updated : item));
           }} onAttach={({ path, content }) => {
@@ -1013,16 +1017,30 @@ export default function Workspace() {
           {showShortcuts && activeSurface === "S" && (
             <WorkspaceSideChat key={threadId} threadId={threadId} agentId={agentId} modelAvailable={Boolean(modelAvailable)} />
           )}
+          {showShortcuts && activeSurface === "T" && (
+            <WorkspaceTerminal key={threadId || projectId} open projectId={projectId} threadId={threadId} onClose={() => setActiveSurface(null)} />
+          )}
         </ShortcutGuide>
+        {(showRepo || (showShortcuts && activeSurface)) && <div
+          className="workspace-feature-resize"
+          role="separator"
+          aria-label="Resize feature sidebar"
+          aria-orientation="vertical"
+          aria-valuemin={260}
+          aria-valuemax={720}
+          aria-valuenow={featureWidth}
+          tabIndex={0}
+          onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); }}
+          onPointerMove={resizeFeature}
+          onPointerUp={event => event.currentTarget.releasePointerCapture(event.pointerId)}
+          onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setFeatureWidth(width => Math.max(260, Math.min(720, width + (event.key === "ArrowLeft" ? 24 : -24)))); } }}
+        />}
         <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} account={account} onProfileSaved={setAccount} onAgentCreated={agent => {
           setAgents(current => [...(current ?? []).filter(item => item.id !== agent.id), agent]);
           if (thread) void updateTask(agent.id, thread.task_status);
           else setDraftAgent(agent.id);
         }} />
       </div>
-      <WorkspaceTerminal key={threadId || projectId} open={showTerminal} projectId={projectId} threadId={threadId} onClose={() => {
-        setShowTerminal(false);
-      }} />
       </div>
     </main>
   );

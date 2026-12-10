@@ -260,6 +260,7 @@
   flex-direction: column;
   padding: 12px 14px 20px;
   overflow: auto;
+  overscroll-behavior: contain;
   border-inline-start: 1px solid var(--workspace-line);
   background: light-dark(#f7f7f8, #151516);
   box-shadow: -10px 0 30px #00000012;
@@ -407,7 +408,7 @@
   .workspace-welcome .workspace-add-first { transition: none; }
   .workspace-welcome .workspace-add-first:hover:not(:disabled) { transform: none; }
 }
-.workspace-messages { display: grid; min-height: 0; flex: 1; align-content: start; gap: 18px; overflow: auto; padding: 16px 4px; }
+.workspace-messages { display: grid; min-height: 0; flex: 1; align-content: start; gap: 18px; overflow: auto; overscroll-behavior: contain; padding: 16px 4px; }
 .workspace-chat[data-empty="true"] .workspace-messages { flex: none; }
 .workspace-messages:empty { display: none; }
 .workspace-message { min-width: 0; padding: 12px 14px; border-radius: 12px; }
@@ -697,7 +698,7 @@
 }
 
 @media (min-width: 1101px) {
-  .workspace-layout:has(.workspace-repo-slot:not([hidden])) .workspace-chat[data-empty="false"] { margin-right: 319px; width: min(calc(100% - 319px), var(--workspace-chat-width)); }
+  .workspace-layout:has(.workspace-repo-slot:not([hidden])) .workspace-chat[data-empty="false"] { margin-right: var(--workspace-feature-width, 320px); width: min(calc(100% - var(--workspace-feature-width, 320px)), var(--workspace-chat-width)); }
 }
 
 @media (max-width: 1100px) {
@@ -860,8 +861,8 @@
 .workspace-thinking { margin-top: 2px; }
 @media (min-width: 1101px) {
   .workspace-layout:has(.workspace-repo-slot:not([hidden])) .workspace-chat[data-empty="false"] {
-    width: calc(100% - 319px);
-    margin-right: 319px;
+    width: calc(100% - var(--workspace-feature-width, 320px));
+    margin-right: var(--workspace-feature-width, 320px);
     justify-self: start;
   }
 }
@@ -1509,6 +1510,24 @@
 .workspace-shortcuts-panel .workspace-shortcut > svg,
 .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut > svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { .workspace-shortcuts-panel .workspace-shortcuts-toolbar { transition: none; } }
+
+/* Worktree uses the same full-height sidebar surface as the other tools. */
+.workspace-shell .workspace-repo-slot {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 100%);
+  max-height: none;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border: 0;
+  border-left: 1px solid var(--workspace-line);
+  border-radius: 0;
+  background: light-dark(#f7f7f8, #151516);
+  box-shadow: none;
+}
+.workspace-repo-back { margin: 12px 0 0 18px; }
+.workspace-repo-slot .workspace-repo { padding: 12px 18px 20px; }
 .workspace-usage-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid #8b6418;border-radius:12px 12px 0 0;background:#241b0d;color:#f8deb0;font-size:12px}
 .workspace-usage-banner strong{white-space:nowrap}.workspace-usage-banner span{flex:1;min-width:170px}.workspace-usage-banner div{display:flex;gap:10px;flex-wrap:wrap}.workspace-usage-banner button{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .workspace-schedule{padding:0 12px 8px}

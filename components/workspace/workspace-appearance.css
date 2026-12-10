@@ -6,6 +6,7 @@
   --workspace-frame-line: var(--workspace-line);
   --workspace-surface: light-dark(var(--readcode-canvas), #191a1c);
   --workspace-chrome: light-dark(#f5f5f5, #212224);
+  --workspace-tools-background: color-mix(in srgb, var(--workspace-chrome) 84%, var(--workspace-surface));
   --workspace-panel: var(--workspace-chrome);
   --workspace-hover: light-dark(#ebeced, #303236);
   --workspace-selection: var(--workspace-hover);
@@ -41,7 +42,7 @@
   border-top: 0;
   border-right: 0;
   border-radius: 0 0 0 18px;
-  background: color-mix(in srgb, var(--workspace-chrome) 84%, transparent);
+  background: var(--workspace-tools-background);
   box-shadow: inset 1px 0 0 light-dark(#fff, #ffffff2c), -8px 0 24px light-dark(#0000000c, #0007);
   backdrop-filter: blur(20px) saturate(1.15);
   -webkit-backdrop-filter: blur(20px) saturate(1.15);
@@ -209,7 +210,7 @@
 }
 .workspace-shell .workspace-profile-popup { border-radius: 16px; }
 .workspace-shell .workspace-actions-popup,
-.workspace-shell .workspace-actions-popup :is(.workspace-source-top, .workspace-actions-body) { background: var(--workspace-surface); }
+.workspace-shell .workspace-actions-popup :is(.workspace-source-top, .workspace-actions-body) { background: var(--workspace-tools-background); }
 .workspace-shell .workspace-actions-popup .workspace-action-options button {
   border: 1px solid light-dark(#e4e5eb, #44464d);
   border-radius: 14px;
@@ -450,6 +451,17 @@
   padding-right: 4px;
   scrollbar-gutter: stable;
 }
+/* An opened function scrolls with the whole sidebar, including Side Chat. */
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.workspace-shell .workspace-shortcuts-panel[data-active="true"] .workspace-shortcuts-content {
+  flex: none;
+  overflow: visible;
+}
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview,
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 8px; }
 .workspace-shell .workspace-shortcuts-panel :is(.workspace-shortcuts-expand, .workspace-shortcuts-back) {
@@ -519,9 +531,9 @@
 
 /* Worktree controls: compact hierarchy and consistent surfaces. */
 .workspace-shell .workspace-repo-slot {
-  border-color: light-dark(#e5e6ea, #3f4147);
-  background: light-dark(#fff, #24262a);
-  box-shadow: 0 12px 34px light-dark(#24293417, #0006);
+  border-color: var(--workspace-line);
+  background: var(--workspace-tools-background);
+  box-shadow: none;
 }
 .workspace-shell .workspace-repo { padding: 16px; }
 .workspace-repo-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -600,3 +612,73 @@
 .workspace-shell .workspace-schedule-item div { gap: 8px; margin-top: 2px; }
 .workspace-shell .workspace-usage-tabs { gap: 4px; }
 .workspace-shell .workspace-usage-budgets { gap: 12px; }
+
+/* Every opened feature uses the same width and a draggable leading edge. */
+.workspace-shell .workspace-shortcuts-panel[data-active="true"],
+.workspace-shell .workspace-repo-slot:not([hidden]) {
+  width: min(var(--workspace-feature-width, 320px), 100%);
+}
+.workspace-feature-resize {
+  position: absolute;
+  z-index: 9;
+  top: 0;
+  bottom: 0;
+  right: calc(min(var(--workspace-feature-width, 320px), 100%) - 5px);
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.workspace-feature-resize:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: -2px; }
+.workspace-shortcuts-panel .workspace-terminal {
+  grid-row: auto;
+  height: auto;
+  border-top: 0;
+  background: transparent;
+}
+.workspace-shortcuts-panel .workspace-terminal-output { overflow-y: visible; }
+
+/* One flat surface for every part of Workspace actions. */
+.workspace-shell .workspace-actions-popup { --workspace-actions-fill: light-dark(#f5f5f5, #292a30); }
+.workspace-shell .workspace-actions-popup,
+.workspace-shell .workspace-actions-popup :is(
+  .workspace-source-top,
+  .workspace-actions-body,
+  .workspace-actions-heading-icon,
+  .workspace-action-options button,
+  .workspace-action-option-icon,
+  .workspace-action-suggestion,
+  .workspace-action-suggestion input,
+  .workspace-action,
+  .workspace-action-review,
+  .workspace-action-review .workspace-quiet,
+  .workspace-action-link
+) {
+  background: var(--workspace-actions-fill) !important;
+  background-image: none !important;
+}
+.workspace-shell .workspace-actions-popup .workspace-action { color: var(--workspace-ink) !important; }
+.workspace-shell .workspace-actions-popup .workspace-action:hover:not(:disabled),
+.workspace-shell .workspace-actions-popup .workspace-action:active:not(:disabled),
+.workspace-shell .workspace-actions-popup .workspace-action:disabled {
+  background: var(--workspace-actions-fill) !important;
+  background-image: none !important;
+}
+
+/* Worktree: one clear heading, one tab row, and spaced content groups. */
+.workspace-shell .workspace-repo { padding: 20px 18px 26px; }
+.workspace-repo-heading { margin-bottom: 20px; }
+.workspace-repo-heading h2 { font-size: 16px; font-weight: 600; }
+.workspace-shell .workspace-repo-tabs { margin-bottom: 18px; }
+.workspace-shell .workspace-repo-tabs button { min-height: 36px; font-size: 12px; }
+.workspace-repo > .workspace-stack { gap: 14px; }
+.workspace-shell .workspace-repo-url { margin: 0 0 18px; font-size: 12px; }
+.workspace-repo-changes > button { justify-self: end; }
+.workspace-repo-changed-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.workspace-repo-changed-files li { display: flex; align-items: baseline; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 9px; background: var(--workspace-hover); }
+.workspace-repo-changed-files li span { flex: none; min-width: 46px; color: var(--workspace-muted); font-size: 11px; font-weight: 550; }
+.workspace-repo-changed-files li code { min-width: 0; overflow-wrap: anywhere; font: 450 12px/1.5 var(--font-geist-mono), monospace; }
+.workspace-repo-changes .workspace-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-shell .workspace-repo-section { gap: 12px; margin-top: 18px; padding: 0; border: 0; }
+.workspace-shell .workspace-repo-section:first-child { margin-top: 0; }
+.workspace-shell .workspace-repo-section h3 { font-size: 13px; font-weight: 600; }
+.workspace-shell .workspace-repo-section small { font-size: 11px; }
