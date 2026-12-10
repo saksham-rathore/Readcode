@@ -159,7 +159,7 @@
   padding: clamp(32px, 6.2%, 72px) clamp(28px, 6.9%, 80px) 90px;
   overflow: hidden;
   border-radius: 28px;
-  background: #76d3ef url('/landing/bot-jobs-landscape.png') center bottom / cover no-repeat;
+  background: #f3f5f8;
 }
 @media (max-width: 650px) {
   .lp .model-row { flex-direction: column; gap: 9px; margin-top: 28px; font-size: 13px; }
@@ -477,25 +477,6 @@
 @media(max-width:1200px){.lp .bar{margin:0 24px}.lp .hero h1{font-size:clamp(46px,6.25vw,75px)}.lp .hero-scene{height:590px;padding:37px 25px 0}.lp .hero-scene .win{height:540px}.lp .hero-scene .win-body{height:501px}.lp .contact small{max-width:145px}}
 @media(max-width:860px){.lp .hero h1{flex-wrap:wrap;white-space:normal;gap:8px 13px;font-size:clamp(42px,7vw,62px)}.lp .hero-scene .win-body{grid-template-columns:26% 74%}.lp .preview-details{display:none}.lp .bar{margin:0 20px}}
 @media(max-width:560px){.lp .bar{height:64px;margin:0 16px}.lp .hero.wrap{padding:43px 16px 0}.lp .hero .availability{flex-wrap:wrap;justify-content:center;gap:5px 7px;margin-bottom:26px;font-size:10px}.lp .hero .availability img{width:11px;height:11px}.lp .hero h1{font-size:clamp(40px,10vw,53px);line-height:1.02}.lp .hero .sub{margin:20px auto 25px}.lp .hero-scene{width:calc(100vw - 20px);height:450px;margin-top:43px;padding:27px 10px 0;border-radius:18px 18px 0 0}.lp .scene-sprites{top:9px;right:35px;gap:9px;font-size:17px}.lp .hero-scene .win{height:430px;border-radius:12px 12px 0 0}.lp .hero-scene .win-body{height:391px;grid-template-columns:25% 75%}.lp .win .preview-contacts{padding:8px 3px}.lp .contact-tools{height:35px;gap:3px}.lp .contact-tools span{width:24px;height:24px;font-size:14px}.lp .contact{height:49px;gap:4px;padding:4px 3px}.lp .contact-avatar{width:24px;height:24px;flex-basis:24px;font-size:11px}.lp .contact b{font-size:8px}.lp .contact small{font-size:6px}.lp .preview-chat{padding:11px 7px 52px}.lp .preview-chat-title{margin-bottom:16px}.lp .preview-prompt{font-size:8px;padding:7px}.lp .preview-reply{font-size:7px;padding:7px}.lp .preview-plan{font-size:7px;padding:7px}.lp .preview-plan>b{font-size:8px}.lp .preview-plan>div{min-height:23px;gap:4px}.lp .preview-plan em,.lp .preview-plan span{font-size:6px}.lp .preview-composer{left:7px;right:7px;bottom:7px;height:31px;font-size:7px}.lp .window-caption{display:none}.lp .win-bar{height:30px!important}.lp .hero-scene .win-body{height:400px}.lp .hero .hint{font-size:11px}}
-/* Workspace cards over the pixel coast. */
-.lp .workspace-places { margin-top: clamp(78px, 11vw, 150px); }
-.lp .workspace-places > h2 {
-  margin: 0 0 clamp(26px, 4vw, 46px);
-  font-size: var(--section-title);
-  font-weight: 450;
-  letter-spacing: -.035em;
-  line-height: 1.12;
-}
-.lp .places-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 20px; }
-.lp .place-card { display: flex; flex-direction: column; min-width: 0; }
-.lp .place-visual { aspect-ratio: 520 / 340; overflow: hidden; border-radius: 22px; background: #f2f4f6; }
-.lp .place-visual img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.lp .place-card h3 { margin: 23px 0 6px; font-size: var(--landing-card-title); font-weight: 450; letter-spacing: -.035em; }
-.lp .place-card > p { margin: 0 0 14px; color: var(--ink2); font-size: var(--landing-body); line-height: 1.55; }
-.lp .place-card > a { display: inline-flex; align-items: center; align-self: flex-start; gap: 8px; margin-top: auto; font-size: 15px; font-weight: 450; }
-.lp .place-card > a span { transition: transform .2s; }
-.lp .place-card > a:hover span { transform: translateX(4px); }
-@media (max-width: 760px) { .lp .places-grid { grid-template-columns: 1fr; gap: 34px; } .lp .place-card h3 { margin-top: 16px; } }
 .lp .bot-job-avatar { display: grid; place-items: center; }
 .lp .bot-job-avatar .bot-avatar { display: block; }
 /* Model tape and personal-use statement. */
@@ -797,7 +778,7 @@
   margin: 0;
   padding: 56px clamp(22px, 8vw, 104px) 28px;
   border-radius: 28px;
-  background: #64d3f7 url('/landing/hero-bg.webp') center bottom / cover;
+  background: #f3f5f8;
 }
 .lp .setup-devices {
   display: grid;

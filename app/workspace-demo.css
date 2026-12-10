@@ -1,4 +1,4 @@
-.lp .rc-scene{width:min(1340px,calc(100vw - 40px));margin:54px auto 0;padding:26px 14px 34px;border-radius:24px;background:#c6eafa url('/clouds/sky.png') center/cover;text-align:left;font-family: var(--font-app);color:var(--ink)}.lp .rc-window{position:relative;overflow:hidden;border:1px solid #ffffffb3;border-radius:17px;background:#fff;box-shadow:0 25px 65px #163d6425}.lp .rc-top{height:37px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#f5f5f5;color:var(--ink2);font-size:11px}.lp .rc-top>span:nth-child(2){position:absolute;left:50%;transform:translateX(-50%)}.lp .rc-top button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:450 12px/1 var(--font-code);cursor:pointer}.lp .rc-lights{display:flex;gap:7px}.lp .rc-lights i{width:11px;height:11px;border-radius:50%;background:#ff6059}.lp .rc-lights i:nth-child(2){background:#ffbf2e}.lp .rc-lights i:nth-child(3){background:#28ca42}
+.lp .rc-scene{width:min(1340px,calc(100vw - 40px));margin:54px auto 0;padding:26px 14px 34px;border-radius:24px;background:#f3f5f8;text-align:left;font-family: var(--font-app);color:var(--ink)}.lp .rc-window{position:relative;overflow:hidden;border:1px solid #ffffffb3;border-radius:17px;background:#fff;box-shadow:0 25px 65px #163d6425}.lp .rc-top{height:37px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#f5f5f5;color:var(--ink2);font-size:11px}.lp .rc-top>span:nth-child(2){position:absolute;left:50%;transform:translateX(-50%)}.lp .rc-top button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:450 12px/1 var(--font-code);cursor:pointer}.lp .rc-lights{display:flex;gap:7px}.lp .rc-lights i{width:11px;height:11px;border-radius:50%;background:#ff6059}.lp .rc-lights i:nth-child(2){background:#ffbf2e}.lp .rc-lights i:nth-child(3){background:#28ca42}
 .lp .rc-body{display:grid;grid-template-columns:23% 49% 28%;height:620px}.lp .rc-sidebar{position:relative;padding:13px 12px;background:#f7f7f7}.lp .rc-tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:18px}.lp .rc-tools button{width:34px;height:34px;border:1px solid #e9e9eb;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--ink);cursor:pointer}.lp .rc-agent{width:100%;display:flex;align-items:center;gap:9px;padding:10px 8px;margin:2px 0;border:0;border-radius:13px;background:none;text-align:left;cursor:pointer;transition:background .4s}.lp .rc-agent.selected{background:#e9e9ea}.lp .rc-agent:hover{background:#eeeef0}.lp .rc-agent>span{flex:1;min-width:0}.lp .rc-agent b{display:block;font-size:13px;font-weight:450}.lp .rc-agent small{display:block;margin-top:3px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.lp .rc-agent svg{flex:none}.lp .rc-agent>i,.lp .rc-online,.lp .rc-sidebar-foot>i,.lp .rc-chat-head>i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#48b58c;flex:none}.lp .rc-agent>i{background:#3998f0}.lp .rc-project{display:flex;align-items:center;gap:7px;margin:26px 8px;color:var(--ink2);font-size:10px}.lp .rc-project code{margin-left:auto;font-size:9px}.lp .rc-sidebar-foot{position:absolute;bottom:15px;left:12px;right:12px;display:flex;align-items:center;gap:8px;font-size:10px;color:var(--ink2);padding:8px;border:1px solid #e9e9eb;border-radius:30px;background:white}.lp .rc-sidebar-foot>span{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#eee}.lp .rc-sidebar-foot>i{margin-left:auto}.lp .rc-search{width:100%;padding:8px;border:1px solid #ddd;border-radius:8px;margin-bottom:8px;font-size:11px}
 .lp .rc-chat{position:relative;min-width:0;padding:15px 18px 75px;background:#fdfdfd}.lp .rc-chat-head{position:relative;z-index:1;width:max-content;margin:0 auto;display:flex;align-items:center;gap:7px;padding:5px 13px 5px 6px;border:1px solid #f0f0f0;border-radius:30px;background:white;box-shadow:0 5px 18px #00000008;font-size:12px}.lp .rc-conversation{height:calc(100% - 40px);overflow:auto;padding:20px 0 10px;scrollbar-width:thin}.lp .rc-timestamp{text-align:center;color:var(--ink2);font-size:8px;letter-spacing:.13em;margin-bottom:18px}.lp .rc-bubble{width:fit-content;max-width:92%;padding:11px 14px;margin:7px 0;border-radius:18px 18px 18px 5px;background:#f0f0f0;font-size:12px;line-height:1.55;animation:rc-enter .5s both}.lp .rc-summary{margin:7px 0;padding:10px 14px;border-radius:18px;background:#f0f0f0}.lp .rc-summary>div{display:grid;grid-template-columns:70px 1fr 15px;align-items:center;gap:7px;min-height:32px;font-size:10px}.lp .rc-summary>div>span:nth-child(2){color:var(--ink2)}.lp .rc-summary svg{color:var(--ink2)}.lp .rc-suggestion{padding:17px;margin-top:12px;border-radius:20px;background:#f0f0f0;font-size:12px;animation:rc-enter .5s both}.lp .rc-suggestion p{margin:6px 0 15px;color:var(--ink2);font-size:11px;line-height:1.5}.lp .rc-suggestion button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;border:0;background:none;text-align:left;font-size:11px;cursor:pointer}.lp .rc-suggestion button>span:first-child{display:grid;place-items:center;width:23px;height:23px;border-radius:7px;background:#e3e3e5;color:var(--ink2);font-size:10px}.lp .rc-suggestion button>span:last-child:not(:first-child){margin-left:auto;color:var(--ink2)}
 .lp .rc-outgoing {
@@ -119,7 +119,7 @@
   margin-inline: auto;
   padding: clamp(24px, 3.5vw, 46px) clamp(16px, 2.5vw, 32px) clamp(24px, 2.5vw, 32px);
   border-radius: 28px;
-  background: #00b9ed url('/landing/hero-bg.webp') center / cover no-repeat;
+  background: #f3f5f8;
 }
 .lp .rc-window { margin-inline: auto; }
 .lp .rc-top {
@@ -211,3 +211,75 @@
 .lp .rc-filter-options { display: flex; gap: 6px; margin-top: 9px; }
 .lp .rc-filter-options button { width: auto; min-height: 28px; padding: 4px 12px; background: #f3f3f5; color: var(--ink); }
 .lp .rc-filter-options button[aria-pressed="true"] { color: var(--ink); background: #e4efff; }
+
+/* Shared white liquid glass for the scenes and feature cards. */
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #dfe3e9;
+  background:
+    radial-gradient(ellipse 66% 58% at 5% 4%, #fff 0%, #ffffff00 78%),
+    radial-gradient(ellipse 61% 58% at 96% 93%, #d9dfe9 0%, #e9edf4 45%, #ffffff00 82%),
+    linear-gradient(135deg, #fdfdfe 0%, #eef1f6 51%, #f9fafc 100%);
+  box-shadow: inset 0 2px 3px #ffffffeb, inset 0 -18px 40px #c8d1dd4d;
+}
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before,
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  aspect-ratio: 1;
+  border: 1px solid #ffffffeb;
+  border-radius: 48% 52% 60% 40% / 44% 39% 61% 56%;
+  background:
+    radial-gradient(circle at 28% 22%, #ffffffed 0%, #ffffff83 18%, #ffffff14 43%, #c8d2e34d 72%, #ffffffba 100%);
+  box-shadow:
+    inset 12px 14px 24px #ffffffed,
+    inset -18px -20px 30px #aeb9ca7a,
+    18px 28px 38px #aeb8c755,
+    -8px -10px 22px #ffffffb8;
+}
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before {
+  width: min(57%, 600px);
+  top: -29%;
+  right: -15%;
+  transform: rotate(-18deg);
+}
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
+  width: min(44%, 460px);
+  bottom: -27%;
+  left: -11%;
+  border-radius: 54% 46% 40% 60% / 50% 60% 40% 50%;
+  transform: rotate(18deg);
+}
+.lp .rc-scene > .rc-window,
+.lp .bot-jobs-scene > .bot-jobs-card,
+.lp .setup-scene > .setup-devices {
+  position: relative;
+  z-index: 1;
+}
+.lp .many-bot-card > * { position: relative; z-index: 1; }
+.lp .rc-window { box-shadow: 0 22px 46px #8d9bad38, 0 3px 12px #9facbd42; }
+.lp .bot-jobs-card { box-shadow: 0 22px 48px #96a4b344, 0 2px 8px #a7b3c344; }
+@media (prefers-reduced-motion: no-preference) {
+  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before {
+    animation: glass-float-a 20s ease-in-out infinite alternate;
+  }
+  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
+    animation: glass-float-b 24s ease-in-out infinite alternate;
+  }
+}
+@keyframes glass-float-a {
+  from { transform: translate3d(0, 0, 0) rotate(-18deg); }
+  to { transform: translate3d(-5%, 7%, 0) rotate(-11deg); }
+}
+@keyframes glass-float-b {
+  from { transform: translate3d(0, 0, 0) rotate(18deg); }
+  to { transform: translate3d(8%, -5%, 0) rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before,
+  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after { animation: none; }
+}

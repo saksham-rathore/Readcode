@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Key, Monitor, Notebook } from "@phosphor-icons/react";
+import { Key, Monitor, Moon, Notebook, Sun } from "@phosphor-icons/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing.css";
 import "./workspace-demo.css";
+import "./landing-theme.css";
 import WorkspaceDemo from "@/components/preview/WorkspaceDemo";
 import GettingStarted from "@/components/preview/GettingStarted";
 import { GithubStar, ReadcodeLogo } from "@/components/ui";
@@ -418,7 +419,7 @@ function ShowcaseAvatar({ bot, size }: { bot: keyof typeof showcaseAvatars; size
 
 function ManyBotsShowcase() {
   return (
-    <section className="many-bots wrap" aria-labelledby="many-bots-title">
+    <section className="many-bots wrap" id="features" aria-labelledby="many-bots-title">
       <div className="many-bots-heading rv">
         <h2 id="many-bots-title">
           one task,
@@ -470,70 +471,33 @@ function ManyBotsShowcase() {
   );
 }
 
-const workspacePlaces = [
-  {
-    title: "your workflow",
-    body: "Keep the task, code change and checkpoint together in one project thread.",
-    href: "#demo",
-    action: "explore the workspace",
-    illustration: "/feature-demos/workflow.svg",
-  },
-  {
-    title: "the desktop notch",
-    body: "See a model request and approve a suggested action without leaving your work.",
-    href: "#faq",
-    action: "read the details",
-    illustration: "/feature-demos/notch.svg",
-  },
-  {
-    title: "custom agents",
-    body: "Add your provider, model and API key, then use that agent in your threads.",
-    href: "/workspace",
-    action: "open the workspace",
-    illustration: "/feature-demos/custom-agent.svg",
-  },
-  {
-    title: "pull request review",
-    body: "Inspect a linked diff, review comments and checks beside the task.",
-    href: "/workspace",
-    action: "review in context",
-    illustration: "/feature-demos/pull-request.svg",
-  },
-];
-
-function WorkspacePlaces() {
-  return (
-    <section
-      className="workspace-places wrap"
-      id="features"
-      aria-labelledby="workspace-places-title"
-    >
-      <h2 className="rv" id="workspace-places-title">
-        where your work lives.
-      </h2>
-      <div className="places-grid">
-        {workspacePlaces.map((place) => (
-          <article className="place-card rv" key={place.title}>
-            <div className="place-visual" aria-hidden="true">
-              <img src={place.illustration} alt="" loading="lazy" />
-            </div>
-            <h3>{place.title}</h3>
-            <p>{place.body}</p>
-            <a href={place.href}>
-              {place.action} <span aria-hidden="true">→</span>
-            </a>
-          </article>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function Landing() {
   const ref = useReveal();
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [themeInteracted, setThemeInteracted] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("readcode-landing-theme") === "dark") setTheme("dark");
+    } catch {
+      // The theme remains usable when browser storage is unavailable.
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "light" ? "dark" : "light";
+    setThemeInteracted(true);
+    setTheme(next);
+    try {
+      window.localStorage.setItem("readcode-landing-theme", next);
+    } catch {
+      // Keep the selected theme for this visit.
+    }
+  }
+
   return (
-    <div className="lp" ref={ref}>
+    <div className="lp" data-theme={theme} ref={ref}>
       <header className="bar">
         <Link className="logo" href="/">
           <ReadcodeLogo />
@@ -545,6 +509,19 @@ export default function Landing() {
               {n.label}
             </a>
           ))}
+          <button
+            className={`theme-toggle t-toggle${themeInteracted ? " is-init" : ""}`}
+            type="button"
+            role="switch"
+            aria-checked={theme === "dark"}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            data-on={theme === "dark"}
+            onClick={toggleTheme}
+          >
+            <span className="t-toggle-thumb" aria-hidden="true">
+              {theme === "dark" ? <Moon size={14} weight="fill" /> : <Sun size={14} weight="fill" />}
+            </span>
+          </button>
           <Link className="pill dark" href={navCta.href}>
             {navCta.label}
           </Link>
@@ -676,8 +653,6 @@ export default function Landing() {
         <ModelRow />
         <BotJobsShowcase />
         <ManyBotsShowcase />
-
-        <WorkspacePlaces />
 
         <ModelTape />
         <PricingShowcase />
