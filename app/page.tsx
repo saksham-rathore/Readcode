@@ -401,15 +401,20 @@ const jobShapes: AgentShape[] = [
   "hexagon",
   "square",
 ];
+const workspaceRosterBots = [
+  { type: "hexagon", seed: 0.8 },
+  { type: "mech", seed: 0.4 },
+  { type: "star", seed: 0.2 },
+] satisfies { type: AgentShape; seed: number }[];
 function BotJobsShowcase() {
   return (
     <section className="bot-jobs wrap" aria-labelledby="bot-jobs-title">
       <p className="bot-jobs-intro rv">
         Bring your project into Readcode.{" "}
         <span className="bot-intro-roster" aria-hidden="true">
-          <AgentAvatar type="ghost" size={36} seed={0.2} />
-          <AgentAvatar type="mech" size={36} seed={0.5} />
-          <AgentAvatar type="clover" size={36} seed={0.8} />
+          {workspaceRosterBots.map((bot) => (
+            <AgentAvatar key={bot.type} type={bot.type} size={36} seed={bot.seed} />
+          ))}
         </span>{" "}
         Open a thread{" "}
         <span className="bot-intro-icon bot-intro-screen" aria-hidden="true">
@@ -422,29 +427,36 @@ function BotJobsShowcase() {
         beside the conversation.
       </p>
       <div className="bot-jobs-scene rv">
-        <article className="bot-jobs-card">
-          <h2 id="bot-jobs-title">inside your workspace.</h2>
-          <p className="bot-jobs-subtitle">
-            Follow a change from the first question to the version you keep.
-          </p>
-          <div className="bot-jobs-grid">
-            {botJobs.map((job, index) => (
-              <div className="bot-job" key={job.title}>
-                <span className="bot-job-avatar" aria-hidden="true">
-                  <AgentAvatar
-                    type={jobShapes[index]}
-                    size={36}
-                    seed={index / botJobs.length}
-                  />
-                </span>
-                <div>
-                  <h3>{job.title}</h3>
-                  <p>{job.body}</p>
-                </div>
-              </div>
+        <div className="bot-jobs-stage">
+          <div className="bot-jobs-perch" aria-hidden="true">
+            {workspaceRosterBots.map((bot) => (
+              <AgentAvatar key={bot.type} type={bot.type} size={38} seed={bot.seed} />
             ))}
           </div>
-        </article>
+          <article className="bot-jobs-card">
+            <h2 id="bot-jobs-title">inside your workspace.</h2>
+            <p className="bot-jobs-subtitle">
+              Follow a change from the first question to the version you keep.
+            </p>
+            <div className="bot-jobs-grid">
+              {botJobs.map((job, index) => (
+                <div className="bot-job" key={job.title}>
+                  <span className="bot-job-avatar" aria-hidden="true">
+                    <AgentAvatar
+                      type={jobShapes[index]}
+                      size={36}
+                      seed={index / botJobs.length}
+                    />
+                  </span>
+                  <div>
+                    <h3>{job.title}</h3>
+                    <p>{job.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   );

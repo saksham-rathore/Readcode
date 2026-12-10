@@ -19,7 +19,8 @@
   padding:14px 24px;background:rgba(255,255,255,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .lp .logo{font-weight:500;font-size:20px;letter-spacing:-.04em}
 .lp .bar nav{display:flex;align-items:center;gap:22px;font-size:15px}
-.lp .bar nav a:not(.pill):hover{text-decoration:underline;text-underline-offset:4px}
+.lp .bar nav a:not(.pill){transition:color .15s ease}
+.lp .bar nav a:not(.pill):hover{color:var(--ink2)}
 
 .lp .pill{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;
   background:#fff;border:1px solid var(--line);font-size:15px;transition:transform .18s cubic-bezier(.3,1.6,.5,1),background .15s}
@@ -105,7 +106,8 @@
 .lp .footer-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding-top: 5px; }
 .lp .footer-nav h2 { margin: 0 0 15px; color: var(--ink2); font: 450 12px/1.4 var(--mono); }
 .lp .footer-nav ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.lp .readcode-footer a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lp .readcode-footer a { transition: color .15s ease; }
+.lp .readcode-footer a:hover { color: var(--ink2); }
 .lp .footer-note { margin-top: 42px; padding-top: 17px; border-top: 1px solid #e7ebf1; color: var(--ink2); font: 450 12px/1.6 var(--mono); }
 .lp .footer-oversized {
   margin-top: 18px;
@@ -136,7 +138,8 @@
 .lp .model-row > span { flex-shrink: 0; font-weight: 450; }
 .lp .model-row ul { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0; margin: 0; list-style: none; }
 .lp .model-row li { display: inline-flex; align-items: center; gap: 6px; }
-.lp .model-row a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lp .model-row a { transition: color .15s ease; }
+.lp .model-row a:hover { color: var(--ink2); }
 .lp .model-logo { display: block; flex: none; object-fit: contain; }
 .lp .bot-jobs { margin-top: clamp(92px, 10vw, 148px); }
 .lp .bot-jobs-intro {
@@ -153,10 +156,9 @@
 .lp .bot-intro-notes { background: #fce1ef; color: var(--ink2); transform: rotate(-8deg); }
 .lp .bot-jobs-scene {
   display: grid;
-  align-items: start;
+  align-items: center;
   justify-items: center;
-  aspect-ratio: 1160 / 916;
-  padding: clamp(32px, 6.2%, 72px) clamp(28px, 6.9%, 80px) 90px;
+  padding: clamp(48px, 6%, 64px) clamp(28px, 4.5%, 52px) clamp(28px, 4.5%, 52px);
   overflow: hidden;
   border-radius: 28px;
   background: #f3f5f8;
@@ -166,13 +168,33 @@
   .lp .model-row ul { gap: 8px 16px; }
   .lp .bot-intro-roster .bot-avatar { max-width: 27px; max-height: 27px; }
 }
-.lp .bot-jobs-card {
+.lp .bot-jobs-stage {
+  position: relative;
+  z-index: 1;
   width: min(100%, 1000px);
+}
+.lp .bot-jobs-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   padding: clamp(26px, 4vw, 48px);
   border: 1px solid #17395014;
   border-radius: 28px;
   background: #fff;
   box-shadow: 0 2px 5px #1739500d, 0 12px 32px #17395014;
+}
+.lp .bot-jobs-perch {
+  position: absolute;
+  z-index: 0;
+  right: clamp(28px, 4vw, 48px);
+  bottom: calc(100% - 14px);
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(14px, 2.2vw, 24px);
+  pointer-events: none;
+}
+.lp .bot-jobs-perch .bot-avatar {
+  display: block;
 }
 .lp .bot-jobs-card h2 { max-width: none; font-size: var(--section-title); line-height: 1.07; letter-spacing: -.055em; font-weight: 400; }
 .lp .bot-jobs-card .bot-jobs-subtitle { margin-top: 14px; color: var(--ink2); font-size: var(--landing-body); line-height: 1.37; }
@@ -192,12 +214,14 @@
 @media (max-width: 860px) {
   .lp .bot-jobs { margin-top: 82px; }
   .lp .bot-jobs-intro { margin-bottom: 34px; }
-  .lp .bot-jobs-scene { aspect-ratio: auto; padding-bottom: clamp(100px, 22vw, 195px); }
+  .lp .bot-jobs-scene { padding: 54px clamp(22px, 4vw, 36px) clamp(22px, 4vw, 36px); }
 }
 @media (max-width: 600px) {
   .lp .bot-jobs { margin-top: 68px; }
   .lp .bot-jobs-intro { margin-bottom: 23px; line-height: 1.2; }
-  .lp .bot-jobs-scene { padding: 15px 12px 112px; border-radius: 18px; }
+  .lp .bot-jobs-scene { padding: 48px 14px 16px; border-radius: 18px; }
+  .lp .bot-jobs-perch { right: 20px; bottom: calc(100% - 12px); gap: 12px; }
+  .lp .bot-jobs-perch .bot-avatar { width: 34px !important; height: 34px !important; }
   .lp .bot-jobs-card { padding: 24px 16px; border-radius: 16px; }
   .lp .bot-jobs-grid { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; gap: 16px; }
   .lp .bot-job { grid-template-columns: 36px minmax(0, 1fr); gap: 9px; }

@@ -58,7 +58,9 @@
 .account-brand, .account-back { display: inline-flex; align-items: center; gap: 8px; }
 .account-brand { font-size: 16px; font-weight: 500; letter-spacing: -.025em; }
 .account-back { min-height: 44px; color: var(--account-muted); font-size: 14px; }
-.account-back:hover, .account-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.account-back, .account-links a { transition: color .15s ease; }
+.account-back:hover { color: var(--account-ink); }
+.account-links a:hover { color: var(--account-muted); }
 
 .account-content {
   width: min(100%, 400px);
