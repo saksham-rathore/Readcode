@@ -217,11 +217,11 @@
 .workspace-shell .workspace-shortcuts-panel[data-expanded="true"] { padding-top: 8px; }
 .workspace-shell .workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-toolbar { height: 36px; min-height: 36px; max-height: 36px; margin-bottom: 4px; }
 .workspace-shell .workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-overview { margin-bottom: 8px; }
-.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 70px; min-height: 70px; max-height: 70px; gap: 8px; margin-bottom: 4px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 36px; min-height: 36px; max-height: 36px; gap: 0; margin-bottom: 4px; }
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-section-heading, .workspace-shortcuts-section-heading) { display: none; }
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-content { margin-block: 0; }
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview,
-.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 16px; }
+.workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 8px; }
 .workspace-shell .workspace-shortcuts-panel :is(.workspace-guide-steps, .workspace-shortcuts-list) { gap: 2px; }
 .workspace-shell .workspace-shortcuts-panel :is(.workspace-guide-steps button, .workspace-shortcut) { height: 40px; min-height: 40px; border-radius: 9px; }
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-steps, .workspace-shortcuts-list) { gap: 4px; }

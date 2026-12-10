@@ -70,6 +70,7 @@ export function AgentAvatar({
       style={{
         width: displaySize,
         height: displaySize,
+        "--bot-center-x": variant === 24 || variant === 10 ? "0%" : "10%",
         "--bot-hop-duration": `${hopDuration}s`,
         "--bot-blink-duration": `${blinkDuration}s`,
         "--bot-blink-delay": `${-((variant * 0.43 + Math.abs(seed) * 3) % blinkDuration)}s`,

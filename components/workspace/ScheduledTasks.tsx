@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowUpIcon, MicrophoneIcon, PaperclipIcon, StopIcon, XIcon } from "@phosphor-icons/react";
+import { PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent, type Project } from "./api";
 import { ScheduleDatePicker, SchedulePicker } from "./SchedulePicker";
 import ModelPicker from "./ModelPicker";
@@ -15,7 +15,6 @@ type Schedule = {
 };
 type Run = { id: string; state: string; thread_id: string | null; result: string | null; attempts: number };
 type Notice = { id: string; kind: string; text: string; created_at: string };
-type SpeechRecognitionLike = { lang: string; continuous: boolean; interimResults: boolean; onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void };
 
 export default function ScheduledTasks({ projects, agents, selectedProject, selectedAgent, prompt, openRequest, onOpenThread, onManageAgents, onRefreshAgents, portal }: {
   projects: Project[]; agents: Agent[]; selectedProject: string; selectedAgent: string;
@@ -27,14 +26,11 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   const submitting = useRef(false);
   const pickerArea = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const recognition = useRef<SpeechRecognitionLike | null>(null);
-  const [listening, setListening] = useState(false);
   const [attachedName, setAttachedName] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   useEffect(() => () => { if (imagePreview) URL.revokeObjectURL(imagePreview); }, [imagePreview]);
   const [removeStoredImage, setRemoveStoredImage] = useState(false);
-  useEffect(() => () => recognition.current?.stop(), []);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Schedule[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -128,18 +124,6 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
       setText(next); setAttachedName(file.name); setError("");
     } catch { setError("Could not read this file."); }
   }
-  function toggleMicrophone() {
-    if (recognition.current) { recognition.current.stop(); return; }
-    const browser = window as Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike };
-    const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
-    if (!Recognition) { setError("Voice input is unavailable in this browser."); return; }
-    const capture = new Recognition();
-    capture.lang = navigator.language || "en-US"; capture.continuous = false; capture.interimResults = false;
-    capture.onresult = event => setText(current => `${current}${current ? " " : ""}${Array.from(event.results).map(result => result[0]?.transcript ?? "").join(" ")}`.slice(0, 12000));
-    capture.onerror = () => setError("Voice input stopped. Try again or type your prompt.");
-    capture.onend = () => { recognition.current = null; setListening(false); };
-    recognition.current = capture; setListening(true); capture.start();
-  }
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -183,25 +167,26 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
           </div>
           <div className="workspace-schedule-body" ref={pickerArea}>
       <form className="workspace-stack workspace-source-form workspace-schedule-form" onSubmit={create}>
-        <div className="workspace-schedule-composer workspace-composer" aria-label="Scheduled task prompt"><div className="workspace-composer-box">
-          <textarea required aria-label="Prompt" maxLength={12000} rows={2} placeholder="Ask anything about your project" value={text} disabled={busy} onChange={event => setText(event.target.value)} />
+        <div className="workspace-schedule-instructions">
+          <label htmlFor="workspace-schedule-prompt">Task instructions</label>
+          <textarea id="workspace-schedule-prompt" required maxLength={12000} rows={4} placeholder="Describe what the agent should do when this task runs" value={text} disabled={busy} onChange={event => setText(event.target.value)} />
           {imagePreview && <div className="workspace-schedule-image"><span role="img" aria-label={image?.name ?? "Attached image"} style={{ backgroundImage: `url("${imagePreview}")` }} /><button type="button" aria-label="Remove image" onClick={() => { URL.revokeObjectURL(imagePreview); setImagePreview(""); setImage(null); setRemoveStoredImage(true); }}><XIcon size={13} /></button></div>}
           {!imagePreview && editingId && !removeStoredImage && items.find(item => item.id === editingId)?.attachment_names.map(name => <small className="workspace-schedule-attachment" key={name}>{name}<button type="button" aria-label="Remove saved image" onClick={() => setRemoveStoredImage(true)}>×</button></small>)}
           {attachedName && <small className="workspace-schedule-attachment">Attached: {attachedName}</small>}
-          <div className="workspace-composer-tools">
+          <div className="workspace-schedule-attachments">
             <input ref={fileInput} className="workspace-attachment-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg,.log" onChange={event => { void attachFile(event.target.files?.[0]); event.target.value = ""; }} />
-            <button className="workspace-icon workspace-attach" type="button" aria-label="Attach an image or text file" disabled={busy} onClick={() => fileInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>
-            <span className="workspace-schedule-composer-spacer" />
-            <ModelPicker agents={agents} error="" selectedId={agentId} locked={busy} schedule onUnavailable={setError} onSelect={id => { setError(""); setAgentId(id); }} onManageAgents={() => { changeOpen(false); onManageAgents(); }} onConnected={onRefreshAgents} />
-            {listening && <span className="workspace-listening" role="status">Listening…</span>}
-            <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} disabled={busy} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} weight="bold" />}</button>
-            <button className="workspace-send" type="submit" aria-label={editingId ? "Save scheduled task" : "Schedule task"} disabled={busy || !text.trim()}><ArrowUpIcon size={17} weight="bold" /></button>
+            <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}><PaperclipIcon size={17} /> Attach a file</button>
           </div>
-        </div></div>
+        </div>
+        <div className="workspace-schedule-agent-field">
+          <span>Agent</span>
+            <ModelPicker agents={agents} error="" selectedId={agentId} locked={busy} schedule onUnavailable={setError} onSelect={id => { setError(""); setAgentId(id); }} onManageAgents={() => { changeOpen(false); onManageAgents(); }} onConnected={onRefreshAgents} />
+        </div>
         <div className="workspace-schedule-grid"><ScheduleDatePicker value={date} disabled={busy} onChange={setDate} />
           <div className="workspace-schedule-time"><span>Execution time</span><details><summary aria-label="Choose execution time">{time || "Choose time"}</summary><div className="workspace-schedule-time-columns">{[24, 60].map((count, column) => <div key={count} role="group" aria-label={column ? "Minutes" : "Hours"}>{Array.from({ length: count }, (_, value) => { const part = String(value).padStart(2, "0"); const selected = time.split(":"); return <button key={part} type="button" aria-pressed={selected[column] === part} disabled={busy} onClick={event => { const next = column ? `${selected[0] || "00"}:${part}` : `${part}:${selected[1] || "00"}`; setTime(next); event.currentTarget.scrollIntoView({ block: "nearest", behavior: "smooth" }); }}>{part}</button>; })}</div>)}</div></details></div></div>
         <div className="workspace-schedule-grid"><SchedulePicker label="Timezone" value={zone} disabled={busy} onChange={setZone} placeholder="Choose timezone" options={[...new Set([zone, "UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London"])].map(value => ({ value, label: value }))} /><SchedulePicker label="Repeat" value={repeat} disabled={busy} onChange={setRepeat} placeholder="Choose repeat" options={[{ value: "once", label: "One time" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} /></div>
         <SchedulePicker label="Repository" value={projectId} disabled={busy} onChange={setProjectId} placeholder="Choose repository" options={projects.map(project => ({ value: project.id, label: project.name }))} />
+        <button className="workspace-schedule-submit" type="submit" disabled={busy || !text.trim()}>{busy ? "Saving…" : editingId ? "Save scheduled task" : "Schedule task"}</button>
       </form>
       {error && <p role="alert" className="workspace-alert">{error}</p>}
       {success && <p role="status" className="workspace-repo-notice">{success}</p>}

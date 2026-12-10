@@ -88,6 +88,7 @@ button, input, select, textarea, a { touch-action: manipulation; }
   width: 100%;
   height: 100%;
   object-fit: contain;
+  transform: translateX(var(--bot-center-x, 0%));
 }
 .bot-avatar-blink {
   position: absolute;
@@ -95,6 +96,7 @@ button, input, select, textarea, a { touch-action: manipulation; }
   width: 100%;
   height: 100%;
   pointer-events: none;
+  transform: translateX(var(--bot-center-x, 0%));
 }
 .bot-avatar-eyelid { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
