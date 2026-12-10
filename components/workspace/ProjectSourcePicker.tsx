@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeftIcon, FolderPlusIcon, FolderSimpleIcon, LinkSimpleIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
@@ -44,7 +46,7 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
   const [source, setSource] = useState<Source>();
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [name, setName] = useState("");

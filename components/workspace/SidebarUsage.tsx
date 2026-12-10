@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { CaretDownIcon, CubeIcon, GithubLogoIcon, RobotIcon } from "@phosphor-icons/react";
@@ -40,7 +42,7 @@ function resetLabel(value: string) {
 
 export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; onChangeModel: () => void }) {
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
 
   useEffect(() => {
     const controller = new AbortController();

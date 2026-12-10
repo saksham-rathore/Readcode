@@ -1,3 +1,4 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitBranchIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import gsap from "gsap";
@@ -23,7 +24,7 @@ export function ProfileSetup({ account, onSaved }: { account: ProfileAccount | n
   const [avatar, setAvatar] = useState(account?.avatar ?? "clover");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -94,7 +95,7 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
   const [provider, setProvider] = useState<AgentProvider>("anthropic");
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useTransientText();
   const providerMenu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {

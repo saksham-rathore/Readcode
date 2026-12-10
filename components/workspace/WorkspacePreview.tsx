@@ -1,8 +1,9 @@
+import { useTransientText } from "./useTransientText";
 import { useState, type FormEvent } from "react";
 
 export default function WorkspacePreview({ device }: { device: boolean }) {
   const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const [width, setWidth] = useState(390);
 
   function navigate(event: FormEvent<HTMLFormElement>) {

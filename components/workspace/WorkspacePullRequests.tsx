@@ -1,3 +1,4 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useState } from "react";
 import { workspaceRequest } from "./api";
 import AdvancedPullRequestReview from "./AdvancedPullRequestReview";
@@ -12,7 +13,7 @@ export default function WorkspacePullRequests({ projectId, threadId, linked, mod
 }) {
   const [items, setItems] = useState<PullRequest[] | null>(null);
   const [linkedNumbers, setLinkedNumbers] = useState<number[]>([]);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const [pending, setPending] = useState<number | null>(null);
   const [reviewNumber, setReviewNumber] = useState<number | null>(null);
   const threadPath = threadId ? `threads/${threadId}/pull-requests` : "";

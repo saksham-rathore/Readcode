@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowUpRightIcon, BrowserIcon, FolderSimpleIcon, GithubLogoIcon, TerminalWindowIcon, XIcon } from "@phosphor-icons/react";
@@ -36,8 +38,8 @@ export default function WorkspaceActions({
   const [request, setRequest] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [result, setResult] = useState<{ action: Action; data: Result }>();
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [notice, setNotice] = useTransientText();
+  const [error, setError] = useTransientText();
   const [busy, setBusy] = useState<"suggest" | "run">();
   const endpoint = `projects/${project.id}`;
 

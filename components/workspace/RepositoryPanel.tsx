@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { GitBranchIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Project } from "./api";
@@ -29,7 +31,7 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
   const [githubToken, setGithubToken] = useState("");
   const [published, setPublished] = useState<{ branch: string; url: string }>();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useTransientText();
   const [statusAttempt, setStatusAttempt] = useState(0);
   const [diffAttempt, setDiffAttempt] = useState(0);
   const thread = `threads/${threadId}`;

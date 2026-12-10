@@ -1,3 +1,4 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tabs } from "@base-ui/react/tabs";
@@ -45,7 +46,7 @@ function BudgetCard({ budget }: { budget: TokenBudget }) {
 export default function ModelUsage({ portal }: { portal: RefObject<HTMLElement | null> }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);

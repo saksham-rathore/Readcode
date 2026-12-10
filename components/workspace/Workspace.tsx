@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon, XIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
@@ -125,7 +127,7 @@ export default function Workspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [agents, setAgents] = useState<Agent[] | null>(null);
   const [account, setAccount] = useState<ProfileAccount | null>(null);
-  const [modelError, setModelError] = useState("");
+  const [modelError, setModelError] = useTransientText();
   const [projectId, setProjectId] = useState("");
   const [threads, setThreads] = useState<Thread[]>([]);
   const [threadId, setThreadId] = useState("");
@@ -143,15 +145,15 @@ export default function Workspace() {
   const [copiedLinkId, setCopiedLinkId] = useState("");
   const [editingMessageId, setEditingMessageId] = useState("");
   const [editedMessage, setEditedMessage] = useState("");
-  const [editError, setEditError] = useState("");
+  const [editError, setEditError] = useTransientText();
   const [savingMessage, setSavingMessage] = useState(false);
   const [branchingMessageId, setBranchingMessageId] = useState("");
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [executions, setExecutions] = useState<Record<string, AgentExecution | null>>({});
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useTransientText();
   const [listening, setListening] = useState(false);
-  const [micError, setMicError] = useState("");
+  const [micError, setMicError] = useTransientText();
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [creatingThread, setCreatingThread] = useState(false);
@@ -426,10 +428,15 @@ export default function Workspace() {
   }, []);
 
   useEffect(() => {
-    if (notice !== notchDesktopNotice) return;
-    const timer = window.setTimeout(() => setNotice(current => current === notchDesktopNotice ? "" : current), 5000);
+    if (!Object.values(chatErrors).some(Boolean)) return;
+    const timer = window.setTimeout(() => setChatErrors({}), 5000);
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [chatErrors]);
+  useEffect(() => {
+    if (!setupPrompt) return;
+    const timer = window.setTimeout(() => setSetupPrompt(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [setupPrompt]);
 
   function toggleMicrophone() {
     if (speech.current) {

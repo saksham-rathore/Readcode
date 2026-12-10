@@ -1,3 +1,4 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useRef, useState } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { workspaceRequest } from "./api";
@@ -9,7 +10,7 @@ export default function WorkspaceTerminal({ open, projectId, threadId, onClose }
   onClose: () => void;
 }) {
   const [output, setOutput] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const [running, setRunning] = useState(false);
   const request = useRef<AbortController | null>(null);
   const canRun = Boolean(projectId && threadId);

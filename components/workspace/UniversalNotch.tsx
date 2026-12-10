@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpIcon, ArrowUpRightIcon, CaretDownIcon, GitPullRequestIcon, PulseIcon, SparkleIcon } from "@phosphor-icons/react";
 import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
@@ -68,8 +70,8 @@ export default function UniversalNotch() {
   const [checkError, setCheckError] = useState("");
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [error, setError] = useTransientText();
+  const [notice, setNotice] = useTransientText();
   const [reply, setReply] = useState("");
   const [decision, setDecision] = useState<DecisionResult>();
   const project = projects.find(item => item.id === projectChoice) ?? projects[0];

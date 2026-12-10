@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "../workspace/useTransientText";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeftIcon,
@@ -46,7 +48,7 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
   const [pending, setPending] = useState(false);
   const [openingNotch, setOpeningNotch] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [message, setMessage] = useState(() => oauthErrors.get(oauthError ?? "") ?? "");
+  const [message, setMessage] = useTransientText(oauthErrors.get(oauthError ?? "") ?? "");
   const [errorField, setErrorField] = useState<CredentialField | "both" | null>(null);
   const [fieldMessage, setFieldMessage] = useState("");
   const fieldRefs = useRef<Record<CredentialField, HTMLDivElement | null>>({ email: null, password: null });

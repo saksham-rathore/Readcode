@@ -1,10 +1,11 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useState, type FormEvent } from "react";
 import { workspaceRequest, type History } from "./api";
 
 export default function WorkspaceSideChat({ threadId, agentId, modelAvailable }: { threadId: string; agentId: string; modelAvailable: boolean }) {
   const [history, setHistory] = useState<History | null | undefined>();
   const [prompt, setPrompt] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useTransientText();
   const [busy, setBusy] = useState(false);
   const path = `threads/${threadId}/side-chat`;
 

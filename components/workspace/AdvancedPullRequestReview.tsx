@@ -1,3 +1,4 @@
+import { useTransientText } from "./useTransientText";
 import { useEffect, useState } from "react";
 import { workspaceRequest } from "./api";
 
@@ -26,8 +27,8 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
   const [comment, setComment] = useState("");
   const [token, setToken] = useState("");
   const [pending, setPending] = useState<string | null>("Loading review…");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [error, setError] = useTransientText();
+  const [notice, setNotice] = useTransientText();
   const selected = review?.files.find(file => file.path === selection) ?? review?.files.find(file => !file.deleted) ?? review?.files[0];
 
   async function refresh() {

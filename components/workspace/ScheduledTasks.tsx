@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransientText } from "./useTransientText";
+
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { PaperclipIcon, XIcon } from "@phosphor-icons/react";
@@ -44,9 +46,9 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   const [repeat, setRepeat] = useState("once");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [failureNotice, setFailureNotice] = useState("");
+  const [error, setError] = useTransientText();
+  const [success, setSuccess] = useTransientText();
+  const [failureNotice, setFailureNotice] = useTransientText();
   const [showHistory, setShowHistory] = useState(false);
   const [seenRequest, setSeenRequest] = useState(openRequest);
   if (openRequest !== seenRequest) {
