@@ -3,7 +3,6 @@ import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatsIcon,
 import gsap from "gsap";
 import Image from "next/image";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
-import { ReadcodeLogo } from "@/components/ui/ReadcodeLogo";
 import type { Agent } from "./api";
 
 const avatars: { value: string; shape: AgentShape; label: string }[] = [
@@ -221,7 +220,7 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
       <div className="workspace-shortcuts-toolbar">
         {active
           ? <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>
-          : <><span className="workspace-shortcuts-brand"><ReadcodeLogo width={36} height={36} /><strong>readcode</strong></span><button type="button" className="workspace-shortcuts-expand" aria-label={showExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showExpanded} title={showExpanded ? "Collapse sidebar" : "Expand sidebar"} onClick={() => { setPinned(!showExpanded); setExpanded(!showExpanded); }}>{showExpanded ? <CaretLeftIcon size={16} /> : <CaretRightIcon size={16} />}</button></>}
+          : <button type="button" className="workspace-shortcuts-expand" aria-label={showExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showExpanded} title={showExpanded ? "Collapse sidebar" : "Expand sidebar"} onClick={() => { setPinned(!showExpanded); setExpanded(!showExpanded); }}>{showExpanded ? <CaretLeftIcon size={16} /> : <CaretRightIcon size={16} />}</button>}
       </div>
       <div className="workspace-shortcuts-content">
         {overview && !active && <div className="workspace-shortcuts-overview">{overview}</div>}

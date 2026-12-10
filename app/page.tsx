@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Key, Monitor, Moon, Notebook, Sun } from "@phosphor-icons/react";
@@ -84,6 +84,26 @@ function useReveal() {
     return () => motion.revert();
   }, []);
   return ref;
+}
+
+const landingThemeEvent = "readcode-landing-theme-change";
+let fallbackLandingTheme: "light" | "dark" = "light";
+
+function subscribeLandingTheme(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(landingThemeEvent, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(landingThemeEvent, onChange);
+  };
+}
+
+function getLandingTheme(): "light" | "dark" {
+  try {
+    return window.localStorage.getItem("readcode-landing-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return fallbackLandingTheme;
+  }
 }
 
 const modelProviders = [
@@ -246,6 +266,33 @@ const priceFeatures = [
 
 function PricingShowcase() {
   const [yearly, setYearly] = useState(false);
+  const pricingSwitchRef = useRef<HTMLDivElement>(null);
+  const pricingPillRef = useRef<HTMLSpanElement>(null);
+  const pricingPillReady = useRef(false);
+  function movePricingPill(animate: boolean) {
+    const bar = pricingSwitchRef.current;
+    const pill = pricingPillRef.current;
+    const selected = bar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!pill || !selected) return;
+    if (!animate) pill.style.transition = "none";
+    pill.style.transform = `translateX(${selected.offsetLeft}px)`;
+    pill.style.width = `${selected.offsetWidth}px`;
+    if (!animate) {
+      void pill.offsetWidth;
+      pill.style.transition = "";
+    }
+  }
+  useLayoutEffect(() => {
+    movePricingPill(pricingPillReady.current);
+    pricingPillReady.current = true;
+  }, [yearly]);
+  useEffect(() => {
+    const bar = pricingSwitchRef.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(() => movePricingPill(false));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const paidTierNote = yearly ? "a month, billed yearly" : "a month, concept price";
   const tiers = [
     {
@@ -253,7 +300,7 @@ function PricingShowcase() {
       desc: "Explore Readcode on your own projects.",
       price: "$0",
       note: "forever. no card needed.",
-      action: "explore the preview",
+      action: "get started",
       href: "#demo",
     },
     {
@@ -261,7 +308,7 @@ function PricingShowcase() {
       desc: "A planned home for work that keeps going.",
       price: yearly ? "$7" : "$10",
       note: paidTierNote,
-      action: "see the roadmap",
+      action: "get started",
       href: "#faq",
     },
     {
@@ -269,7 +316,7 @@ function PricingShowcase() {
       desc: "Planned capacity for heavier work.",
       price: yearly ? "$15" : "$20",
       note: paidTierNote,
-      action: "see the roadmap",
+      action: "get started",
       href: "#faq",
     },
   ];
@@ -285,7 +332,8 @@ function PricingShowcase() {
           <br />
           your projects.
         </h2>
-        <div className="pricing-switch" aria-label="Billing example">
+        <div className="pricing-switch" aria-label="Billing example" ref={pricingSwitchRef}>
+          <span className="pricing-switch-pill" aria-hidden="true" ref={pricingPillRef} />
           <button
             className={!yearly ? "active" : ""}
             aria-pressed={!yearly}
@@ -306,9 +354,13 @@ function PricingShowcase() {
         {tiers.map((tier, index) => (
           <article className="pricing-card rv" key={tier.name}>
             {index === 0 && <SleepingDuck />}
-            <div className="pricing-landscape" aria-hidden="true" />
             <div className="pricing-card-content">
-              <h3>{tier.name}</h3>
+              <div className="pricing-plan-title">
+                <span className="pricing-plan-icon">
+                  <Image src={`/pricing/${tier.name}.svg`} alt="" width={19} height={19} />
+                </span>
+                <h3>{tier.name}</h3>
+              </div>
               <p className="pricing-description">{tier.desc}</p>
               <div className="pricing-amount">
                 <strong>{tier.price}</strong>
@@ -329,10 +381,6 @@ function PricingShowcase() {
           </article>
         ))}
       </div>
-      <p className="pricing-disclaimer">
-        Plus and Pro prices show a design concept. Paid plans are not available
-        yet.
-      </p>
     </section>
   );
 }
@@ -474,26 +522,19 @@ function ManyBotsShowcase() {
 export default function Landing() {
   const ref = useReveal();
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useSyncExternalStore(subscribeLandingTheme, getLandingTheme, () => "light");
   const [themeInteracted, setThemeInteracted] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem("readcode-landing-theme") === "dark") setTheme("dark");
-    } catch {
-      // The theme remains usable when browser storage is unavailable.
-    }
-  }, []);
 
   function toggleTheme() {
     const next = theme === "light" ? "dark" : "light";
     setThemeInteracted(true);
-    setTheme(next);
+    fallbackLandingTheme = next;
     try {
       window.localStorage.setItem("readcode-landing-theme", next);
     } catch {
-      // Keep the selected theme for this visit.
+      // The in-memory theme still works when browser storage is unavailable.
     }
+    window.dispatchEvent(new Event(landingThemeEvent));
   }
 
   return (
@@ -550,37 +591,6 @@ export default function Landing() {
           <h1 aria-label={hero.title}>
             <span>from idea to</span>
             <span className="hero-code-line">
-              <span className="hero-bunny" aria-hidden="true">
-                <svg
-                  className="headline-mark"
-                  viewBox="0 0 20 22"
-                  shapeRendering="crispEdges"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M4 0h3v1h1v2h1v2h1v1h1V5h1V3h1V2h1V1h3v1h1v1h1v4h-1v1h-3v1h-2v1h2v1h1v1h1v1h1v2h1v5h-1v1h-1v1H2v-1H1v-1H0v-5h1v-2h1v-2h1v-1h1v-1h2V9H4V8H3V7H2V3h1V1h1z"
-                    fill="#fff"
-                    stroke="#171717"
-                    strokeWidth="0.65"
-                    strokeLinejoin="miter"
-                  />
-                  <path d="M4 2h2v1h1v3h1v2H6V7H5V6H4zM14 3h2v1h1v2h-1v1h-3V6h1zM5 10h10v1h1v1h1v2h1v5h-1v1H2v-1H1v-5h1v-2h1v-1h2z" fill="#fff" />
-                  <path d="M4 4h1v1h1v2h1v1H6V7H5V6H4zM14 5h2v1h-1v1h-2V6h1zM3 15h3v1H3zM14 15h3v1h-3z" fill="#e9a4a2" />
-                  <path d="M3 19h14v1H3z" fill="#e8e5e5" />
-                  <g className="bunny-eyes-open" fill="#171717">
-                    <path d="M5 11h1v2H4v-1h1zM15 11h1v2h-2v-1h1z" />
-                  </g>
-                  <g className="bunny-eyes-closed" fill="#171717">
-                    <path d="M4 13h2v1H4zM14 13h2v1h-2z" />
-                  </g>
-                  <path d="M8 13h4v1h-1v1H9v-1H8z" fill="#171717" />
-                </svg>
-                <span className="bunny-zzz">
-                  <span>z</span>
-                  <span>z</span>
-                  <span>z</span>
-                </span>
-              </span>
               <span>code</span>
             </span>
           </h1>

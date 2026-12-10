@@ -5,7 +5,7 @@
   --workspace-line: light-dark(var(--readcode-line), #34363b);
   --workspace-frame-line: var(--workspace-line);
   --workspace-surface: light-dark(var(--readcode-canvas), #191a1c);
-  --workspace-chrome: light-dark(var(--readcode-sidebar), #212224);
+  --workspace-chrome: light-dark(#f5f5f5, #212224);
   --workspace-panel: var(--workspace-chrome);
   --workspace-hover: light-dark(#ebeced, #303236);
   --workspace-selection: var(--workspace-hover);
@@ -19,10 +19,11 @@
 .workspace-shell .workspace-frame { box-shadow: none; }
 .workspace-shell .workspace-bar {
   z-index: 2;
-  background: linear-gradient(180deg, light-dark(#fff, #292a2d), light-dark(var(--readcode-canvas), #191a1c));
-  box-shadow: 0 3px 8px light-dark(#25282c12, #0006), 0 10px 22px -14px light-dark(#25282c28, #000a);
+  background: var(--workspace-chrome);
+  box-shadow: none;
 }
 .workspace-shell .workspace-nav { background: var(--workspace-chrome); }
+.workspace-shell[data-theme="light"] .workspace-nav[data-open="true"] { background: #f5f5f5; }
 .workspace-shell .workspace-shortcuts-panel {
   --guide-ink: var(--workspace-ink);
   --guide-muted: var(--workspace-muted);
@@ -33,7 +34,7 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
-  border-left: 1px solid var(--workspace-line);
+  border: 0;
 }
 
 /* Hover changes the fill only; keyboard focus stays visible. */
@@ -212,6 +213,10 @@
 
 /* Compact rail: no invisible headings or oversized gaps between tools. */
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-toolbar { height: 52px; min-height: 52px; max-height: 52px; margin-bottom: 12px; }
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-toolbar { justify-content: flex-end; }
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] { padding-top: 8px; }
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-toolbar { height: 36px; min-height: 36px; max-height: 36px; margin-bottom: 4px; }
+.workspace-shell .workspace-shortcuts-panel[data-expanded="true"] .workspace-shortcuts-overview { margin-bottom: 8px; }
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-toolbar { height: 70px; min-height: 70px; max-height: 70px; gap: 8px; margin-bottom: 4px; }
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) :is(.workspace-guide-section-heading, .workspace-shortcuts-section-heading) { display: none; }
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-content { margin-block: 0; }

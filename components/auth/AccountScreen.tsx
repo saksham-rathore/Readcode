@@ -14,7 +14,6 @@ import {
 } from "@phosphor-icons/react";
 import Image from "next/image";
 import Link from "next/link";
-import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ReadcodeLogo } from "@/components/ui";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { clearWithDissolve } from "./input-clear-dissolve";
@@ -38,11 +37,6 @@ const oauthErrors = new Map([
   ["failed", "Could not finish social sign-in. Try again or use email."],
 ]);
 
-const workspaceFeatures = [
-  { shape: "mech", title: "Find your starting point", description: "Get oriented in an unfamiliar project." },
-  { shape: "flower", title: "Keep answers with your code", description: "Return to conversations from the project they belong to." },
-  { shape: "star", title: "Plan the next change", description: "Think through the work before you start building." },
-] satisfies { shape: AgentShape; title: string; description: string }[];
 
 export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | "sign-up"; oauthError?: string }) {
   const signingUp = mode === "sign-up";
@@ -187,23 +181,6 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
 
   return (
     <main className="account-page">
-      <aside className="account-landscape" aria-labelledby="account-workspace-title">
-        <div className="account-workspace">
-          <h2 id="account-workspace-title">your AI coding workspace.</h2>
-          <ul>
-            {workspaceFeatures.map(({ shape, title, description }) => (
-              <li key={shape}>
-                <span aria-hidden="true"><AgentAvatar type={shape} size={34} /></span>
-                <div><strong>{title}</strong><p>{description}</p></div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="account-mascot" aria-hidden="true">
-          <ReadcodeLogo width={126} height={126} />
-        </div>
-      </aside>
-
       <div className="account-main">
         <header className="account-header">
           <Link href="/" className="account-brand"><ReadcodeLogo /> readcode</Link>
@@ -274,7 +251,7 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
                       autoComplete={signingUp ? "new-password" : "current-password"}
                       placeholder="Password"
                       aria-invalid={errorField === "password" || errorField === "both"}
-                      aria-describedby={[signingUp ? "account-password-hint" : "", errorField === "password" || errorField === "both" ? "account-password-error" : ""].filter(Boolean).join(" ") || undefined}
+                      aria-describedby={errorField === "password" || errorField === "both" ? "account-password-error" : undefined}
                       pattern={signingUp ? "[\\s\\S]{8,20}" : undefined}
                       maxLength={signingUp ? undefined : 128}
                       required
@@ -292,7 +269,6 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
                   </div>
                   <p className="t-error-msg" id="account-password-error" aria-live="polite">{errorField === "password" || errorField === "both" ? fieldMessage : ""}</p>
                 </div>
-                {signingUp && <p className="account-hint" id="account-password-hint">Use 8 to 20 characters.</p>}
                 <button type="submit" className="account-primary" disabled={checking || pending}>
                   {pending ? (signingUp ? "Creating account…" : "Signing in…") : (signingUp ? "Create account" : "Sign in")}
                   <ArrowRightIcon size={17} aria-hidden="true" />
@@ -316,7 +292,6 @@ export default function AccountScreen({ mode, oauthError }: { mode: "sign-in" | 
           )}
         </section>
 
-        <footer className="account-footer"><Link href="/#demo">Explore Readcode without an account</Link></footer>
       </div>
     </main>
   );

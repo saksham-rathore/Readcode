@@ -212,74 +212,38 @@
 .lp .rc-filter-options button { width: auto; min-height: 28px; padding: 4px 12px; background: #f3f3f5; color: var(--ink); }
 .lp .rc-filter-options button[aria-pressed="true"] { color: var(--ink); background: #e4efff; }
 
-/* Shared white liquid glass for the scenes and feature cards. */
-.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card) {
+/* The surface itself is the glass: shaped edge light without floating circles. */
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card, .pricing-card, .setup-steps > li, .faq-accordion details, .footer-panel, .pricing-switch) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #dfe3e9;
-  background:
-    radial-gradient(ellipse 66% 58% at 5% 4%, #fff 0%, #ffffff00 78%),
-    radial-gradient(ellipse 61% 58% at 96% 93%, #d9dfe9 0%, #e9edf4 45%, #ffffff00 82%),
-    linear-gradient(135deg, #fdfdfe 0%, #eef1f6 51%, #f9fafc 100%);
-  box-shadow: inset 0 2px 3px #ffffffeb, inset 0 -18px 40px #c8d1dd4d;
+  border: 1px solid #ffffff;
+  background: #f5f5f3;
+  box-shadow: inset 1px 2px 2px #fff, inset -2px -4px 10px #bebeb866, 0 20px 45px #aaa9a333;
+  backdrop-filter: blur(18px) saturate(1.15);
 }
-.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before,
-.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card, .pricing-card, .setup-steps > li, .faq-accordion details, .footer-panel, .pricing-switch)::before {
   content: "";
   position: absolute;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
-  aspect-ratio: 1;
-  border: 1px solid #ffffffeb;
-  border-radius: 48% 52% 60% 40% / 44% 39% 61% 56%;
-  background:
-    radial-gradient(circle at 28% 22%, #ffffffed 0%, #ffffff83 18%, #ffffff14 43%, #c8d2e34d 72%, #ffffffba 100%);
-  box-shadow:
-    inset 12px 14px 24px #ffffffed,
-    inset -18px -20px 30px #aeb9ca7a,
-    18px 28px 38px #aeb8c755,
-    -8px -10px 22px #ffffffb8;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #8d8d8655;
 }
-.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before {
-  width: min(57%, 600px);
-  top: -29%;
-  right: -15%;
-  transform: rotate(-18deg);
-}
-.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
-  width: min(44%, 460px);
-  bottom: -27%;
-  left: -11%;
-  border-radius: 54% 46% 40% 60% / 50% 60% 40% 50%;
-  transform: rotate(18deg);
-}
+.lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card, .pricing-card, .setup-steps > li, .faq-accordion details, .footer-panel, .pricing-switch)::after { content: none; }
 .lp .rc-scene > .rc-window,
 .lp .bot-jobs-scene > .bot-jobs-card,
-.lp .setup-scene > .setup-devices {
-  position: relative;
-  z-index: 1;
-}
+.lp .setup-scene > .setup-devices,
 .lp .many-bot-card > * { position: relative; z-index: 1; }
 .lp .rc-window { box-shadow: 0 22px 46px #8d9bad38, 0 3px 12px #9facbd42; }
 .lp .bot-jobs-card { box-shadow: 0 22px 48px #96a4b344, 0 2px 8px #a7b3c344; }
-@media (prefers-reduced-motion: no-preference) {
-  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before {
-    animation: glass-float-a 20s ease-in-out infinite alternate;
-  }
-  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after {
-    animation: glass-float-b 24s ease-in-out infinite alternate;
-  }
-}
-@keyframes glass-float-a {
-  from { transform: translate3d(0, 0, 0) rotate(-18deg); }
-  to { transform: translate3d(-5%, 7%, 0) rotate(-11deg); }
-}
-@keyframes glass-float-b {
-  from { transform: translate3d(0, 0, 0) rotate(18deg); }
-  to { transform: translate3d(8%, -5%, 0) rotate(10deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::before,
-  .lp :is(.rc-scene, .bot-jobs-scene, .setup-scene, .many-bot-card)::after { animation: none; }
-}
+
+.lp .setup-steps > li { border-bottom: 5px solid var(--setup-accent); }
+
+.lp .footer-panel > * { position: relative; z-index: 1; }
+.lp .footer-oversized { color: #e4e4e0; }
+
+.lp .pricing-switch { box-shadow: inset 0 1px 2px #fff, 0 5px 14px #aaa9a326; }
+.lp .pricing-switch > * { position: relative; z-index: 1; }
