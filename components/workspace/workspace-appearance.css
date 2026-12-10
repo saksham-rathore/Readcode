@@ -234,6 +234,16 @@
   .workspace-shell .workspace-profile-popup .workspace-source-top { padding-inline: 20px; }
 }
 
+/* Compact sidebar actions use the existing avatar and clock SVGs. */
+.workspace-shell .workspace-sidebar-controls { display: flex; align-items: center; gap: 8px; margin: 6px 4px 4px; }
+.workspace-shell .workspace-sidebar-controls .workspace-user-footer { display: grid; flex: none; place-items: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--workspace-surface); box-shadow: none; }
+.workspace-shell .workspace-sidebar-controls .workspace-user-footer-avatar { width: 36px; height: 36px; border-radius: 50%; background: transparent; box-shadow: none; }
+.workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar { flex: 1; min-width: 0; min-height: 44px; justify-content: center; gap: 8px; margin: 0; padding: 0 10px; border: 0; border-radius: 999px; background: var(--workspace-surface); box-shadow: none; transition: none; }
+.workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar > span { min-width: 0; overflow: hidden; color: var(--workspace-ink); text-overflow: ellipsis; white-space: nowrap; }
+.workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar > svg { flex: none; transform: none; transition: none; }
+.workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar:hover { background: var(--workspace-hover); box-shadow: none; transform: none; }
+.workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar:hover > svg { transform: none; }
+
 /* Worktree controls: compact hierarchy and consistent surfaces. */
 .workspace-shell .workspace-repo-slot {
   border-color: light-dark(#e5e6ea, #3f4147);

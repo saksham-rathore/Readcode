@@ -830,12 +830,12 @@ export default function Workspace() {
           {renderThreads(visibleThreads)}
           {search.trim() && !visibleThreads.length && <p className="workspace-muted">No matching threads.</p>}
         </div>
-        <button type="button" className="workspace-schedule-sidebar" onClick={() => setScheduleRequest(value => value + 1)}><span className="workspace-schedule-sidebar-icon"><ClockIcon size={17} weight="bold" aria-hidden="true" /></span><span>Scheduled Tasks</span><ArrowRightIcon size={15} weight="bold" aria-hidden="true" /></button>
-        <button type="button" className="workspace-user-footer" aria-label="Open your profile and agent setup" onClick={() => { setShowProfile(true); setShowNav(false); }}>
-          <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
-          <span className="workspace-user-footer-copy"><strong>{account?.display_name || account?.email?.split("@")[0] || "Your account"}</strong><small>Profile and agent setup</small></span>
-          <CaretDownIcon className="workspace-user-footer-arrow" size={14} weight="bold" aria-hidden="true" />
-        </button>
+        <div className="workspace-sidebar-controls">
+          <button type="button" className="workspace-user-footer" aria-label={`Open profile and agent setup for ${account?.display_name || account?.email?.split("@")[0] || "your account"}`} onClick={() => { setShowProfile(true); setShowNav(false); }}>
+            <span className="workspace-user-footer-avatar"><AgentAvatar type={userAvatar} size={34} /></span>
+          </button>
+          <button type="button" className="workspace-schedule-sidebar" onClick={() => setScheduleRequest(value => value + 1)}><ClockIcon size={17} weight="bold" aria-hidden="true" /><span>Scheduled Tasks</span></button>
+        </div>
       </aside>
 
       {detailsThread && <div id="workspace-thread-details" className="workspace-thread-details" role="tooltip" style={detailsPosition}>

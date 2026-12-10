@@ -26,6 +26,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   onRefreshAgents: () => void;
 }) {
   const submitting = useRef(false);
+  const shownRefreshError = useRef(false);
   const pickerArea = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [attachedName, setAttachedName] = useState("");
@@ -68,6 +69,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   function changeOpen(value: boolean) {
     if (submitting.current) return;
     setOpen(value);
+    if (value) shownRefreshError.current = false;
     if (!value) { setError(""); setSuccess(""); setEditingId(""); }
   }
   async function refresh() {
@@ -78,10 +80,15 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
   }
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => { void refresh().catch(error => setError(error.message)); }, 0);
+    shownRefreshError.current = false;
+    const timer = window.setTimeout(() => { void refresh().catch(error => {
+      if (shownRefreshError.current) return;
+      shownRefreshError.current = true;
+      setError(error.message);
+    }); }, 0);
     const interval = window.setInterval(() => { void refresh().catch(() => {}); }, 10000);
     return () => { window.clearTimeout(timer); window.clearInterval(interval); };
-  }, [open]);
+  }, [open, setError]);
   useEffect(() => {
     if (!open) return;
     const closeOtherPickers = (event: PointerEvent) => {
@@ -110,7 +117,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
       }).catch(() => {});
     }, 5000);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [setFailureNotice]);
   async function attachFile(file?: File) {
     if (!file) return;
     if (file.size > 4_000_000) { setError("Files must be under 4 MB."); return; }
