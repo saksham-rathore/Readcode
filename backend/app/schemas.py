@@ -51,6 +51,7 @@ class WorkspaceModelRead(BaseModel):
     label: str
     model: str
     available: bool
+    access: Literal["included", "plan_required", "setup_required", "personal"] = "personal"
 
 
 class ThreadCreate(BaseModel):

@@ -13,6 +13,8 @@ class PullRequest(BaseModel):
     state: str
     url: str
     updated_at: str | None = None
+    head: str | None = None
+    description: str = ""
 
 
 def pull_request_urls(repository_url: str | None) -> tuple[str, str, str]:
@@ -27,11 +29,13 @@ def pull_request_urls(repository_url: str | None) -> tuple[str, str, str]:
     raise HTTPException(422, "Pull requests are available for public GitHub and GitLab repositories.")
 
 
-async def fetch_pull_requests(client: httpx.AsyncClient, repository_url: str | None, number: int | None = None) -> list[PullRequest]:
+async def fetch_pull_requests(client: httpx.AsyncClient, repository_url: str | None, number: int | None = None,
+                              token: str | None = None) -> list[PullRequest]:
     api, web, number_key = pull_request_urls(repository_url)
     try:
         response = await client.get(
             f"{api}/{number}" if number is not None else api,
+            headers={"Authorization": f"Bearer {token}", "User-Agent": "Readcode"} if token else {"User-Agent": "Readcode"},
             params=None if number is not None else {
                 "per_page": 30, "state": "all", "sort": "updated",
             } if number_key == "number" else {
@@ -48,9 +52,11 @@ async def fetch_pull_requests(client: httpx.AsyncClient, repository_url: str | N
         return [
             PullRequest(
                 number=row[number_key], title=row["title"],
-                state="merged" if row.get("merged_at") else row["state"],
+                state="merged" if row.get("merged_at") else "open" if row["state"] == "opened" else row["state"],
                 url=f"{web}/{int(row[number_key])}",
                 updated_at=row.get("updated_at"),
+                head=(row.get("head") or {}).get("sha") if number_key == "number" else row.get("sha"),
+                description=row.get("body" if number_key == "number" else "description") or "",
             )
             for row in ([data] if number is not None else data)
         ]

@@ -15,7 +15,7 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.settings = Settings(_env_file=None, workspace_dir=self.directory.name)
         self.patches = [patch(f"app.{module}.get_settings", return_value=self.settings)
-                        for module in ("repository", "workspace", "auth")]
+                        for module in ("repository", "workspace", "auth", "git_connections")]
         for item in self.patches:
             item.start()
         self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
@@ -90,6 +90,33 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         for path in (p + "/threads", t, t + "/files", t + "/checkpoints"):
             await self.request("GET", path, status=404)
         self.assertEqual(await self.request("GET", "/v1/projects"), [])
+
+    async def test_git_connection_is_encrypted_and_owned_by_account(self):
+        def git_host(request):
+            if request.url.path == "/user":
+                return httpx.Response(200, json={"login": "audit"})
+            if request.url.path == "/user/repos":
+                return httpx.Response(200, json=[{"full_name": "audit/private", "html_url": "https://github.com/audit/private", "private": True}])
+            return httpx.Response(404)
+
+        host_client = httpx.AsyncClient(transport=httpx.MockTransport(git_host))
+        previous_http = getattr(app.state, "http", None)
+        app.state.http = host_client
+        try:
+            prefix = "/v1/workspace/"
+            self.assertEqual(await self.request("GET", prefix + "git-connections"), [])
+            connected = await self.request("POST", prefix + "git-connections/github", {"token": "secret-test-token"})
+            self.assertEqual(connected, {"provider": "github", "account": "audit"})
+            self.assertNotIn("secret-test-token", str(await self.request("GET", prefix + "git-connections")))
+            repositories = await self.request("GET", prefix + "git-repositories/github")
+            self.assertEqual(repositories[0]["url"], "https://github.com/audit/private.git")
+            other = await self.request("POST", "/v1/auth/sign-up", {"email": "other@example.com", "password": "AuditPassword123"}, 201)
+            self.client.headers["Authorization"] = "Bearer " + other["token"]
+            self.assertEqual(await self.request("GET", prefix + "git-connections"), [])
+            await self.request("GET", prefix + "git-repositories/github", status=409)
+        finally:
+            app.state.http = previous_http
+            await host_client.aclose()
 
     async def test_schedule_create_edit_cancel_and_ownership(self):
         from datetime import datetime, timedelta, timezone

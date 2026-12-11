@@ -20,12 +20,15 @@ from .auth import ACCOUNT_OWNER_PREFIX, ActiveSession, Database
 from .config import get_settings
 from .model_providers import complete, model_catalog
 from .custom_agents import cipher, public_id, require_agent
+from .git_connections import HOSTS, api_repository_path, connected_token, provider_for_url, provider_request
+from .git_requests import create_request, update_request, merge_request
+from .plan_access import has_server_model_access
 from .model_usage import UsageSummary, summarize_usage, usage_record
-from .models import AgentExecution, Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, ModelPreference, Project, ProviderConnection, SideConversation, WorkspaceActivity, ScheduledTask, ScheduledRun, ScheduledNotification, now_utc
+from .models import AgentEvent, AgentExecution, Conversation, ConversationTask, CustomAgent, LinkedPullRequest, Message, ModelPreference, Project, ProviderConnection, SideConversation, WorkspaceActivity, ScheduledTask, ScheduledRun, ScheduledNotification, now_utc
 from .execution_resume import execution_view, resume_one
 from .pull_requests import PullRequest, fetch_pull_requests, pull_request_urls
 from .pr_review import ApplyEdit, PublishComment, RetryCI, ReviewHost, ReviewRepository, ReviewRequest, Suggestion, edited_content, revision
-from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url
+from .repository import TEXT_LIMIT, Repository, call_repository, public_clone_url, run_git
 from .schemas import ChatAttachment, MessageRead, ProjectRead, ThreadCreate, ThreadHistory, ThreadRead, ThreadTask, WorkspaceModelRead
 from .chat_attachments import user_message
 from .workspace_actions import ActionRequest, ActionResult, run_action
@@ -175,6 +178,19 @@ async def current_execution(thread: ThreadAccess, db: Database):
     return execution_view(row) if row and row.state not in {"COMPLETED", "FAILED"} else None
 
 
+@router.get("/threads/{thread_id}/agent-events")
+async def thread_agent_events(thread: ThreadAccess, db: Database):
+    row = await db.scalar(select(AgentExecution).where(AgentExecution.thread_id == thread.id)
+                          .order_by(AgentExecution.updated_at.desc()).limit(1))
+    if row is None:
+        return {"execution": None, "events": []}
+    events = (await db.scalars(select(AgentEvent).where(AgentEvent.execution_id == row.id)
+                               .order_by(AgentEvent.id.desc()).limit(200))).all()
+    return {"execution": execution_view(row), "events": [
+        {"id": event.id, "kind": event.kind, "payload": event.payload,
+         "created_at": event.created_at.isoformat()} for event in reversed(events)]}
+
+
 @router.post("/threads/{thread_id}/execution/{execution_id}/{action}")
 async def control_execution(thread: ThreadAccess, execution_id: UUID,
                             action: Literal["cancel", "snooze", "resume"], db: Database, request: Request):
@@ -229,6 +245,11 @@ class FileWrite(Approval):
     expected: str | None = Field(max_length=TEXT_LIMIT)
 
 
+class FileDelete(Approval):
+    path: str = Field(min_length=1, max_length=600)
+    expected: str = Field(max_length=TEXT_LIMIT)
+
+
 class Checkpoint(Approval):
     title: str = Field(min_length=1, max_length=120, pattern=r"\S")
 
@@ -238,7 +259,50 @@ class Restore(Approval):
 
 
 class PublishBranch(Approval):
-    github_token: str = Field(min_length=10, max_length=255, pattern=r"^[A-Za-z0-9_]+$")
+    github_token: str | None = Field(default=None, min_length=10, max_length=512)
+
+
+class GitStage(Approval):
+    path: str = Field(min_length=1, max_length=600)
+    staged: bool
+
+
+class GitBranch(Approval):
+    name: str = Field(min_length=1, max_length=64)
+    source: str | None = Field(default=None, max_length=150)
+
+
+class GitBranchDelete(Approval):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class GitPull(Approval):
+    source: str = Field(min_length=1, max_length=150)
+
+
+class GitCommit(Approval):
+    title: str = Field(min_length=1, max_length=120, pattern=r"\S")
+
+
+class GitSuggest(BaseModel):
+    kind: Literal["commit", "request"]
+
+
+class GitRequestCreate(Approval):
+    target_branch: str = Field(min_length=1, max_length=150)
+    title: str = Field(min_length=1, max_length=200, pattern=r"\S")
+    description: str = Field(default="", max_length=20_000)
+    draft: bool = False
+
+
+class GitRequestUpdate(Approval):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=20_000)
+    state: Literal["open", "closed"] | None = None
+
+
+class GitRequestMerge(Approval):
+    head: str = Field(pattern=r"^[a-f0-9]{40}$")
 
 
 class ConnectRepository(BaseModel):
@@ -340,14 +404,17 @@ def describe_thread(thread: Conversation, task: ConversationTask | None, preview
 
 @router.get("/agents", response_model=list[WorkspaceModelRead])
 async def list_agents(owner: Owner, db: Database):
+    included_access = await has_server_model_access(db, owner)
     agents = [
         WorkspaceModelRead(
-            id=agent_id, label=model.label, model=model.model, available=model.available,
+            id=agent_id, label=model.label, model=model.model,
+            available=model.available and included_access,
+            access="setup_required" if not model.available else "included" if included_access else "plan_required",
         )
         for agent_id, model in model_catalog(get_settings()).items()
     ]
     custom = await db.scalars(select(CustomAgent).where(CustomAgent.owner_id == owner).order_by(CustomAgent.label))
-    agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True) for agent in custom)
+    agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True, access="personal") for agent in custom)
     connections = await db.scalars(select(ProviderConnection).where(ProviderConnection.owner_id == owner))
     for connection in connections:
         if connection.provider in {"cursor", "copilot"}:
@@ -357,6 +424,71 @@ async def list_agents(owner: Owner, db: Database):
 
 class CursorConnectionInput(BaseModel):
     api_key: str = Field(min_length=12, max_length=2048)
+
+
+class GitConnectionInput(BaseModel):
+    token: str = Field(min_length=12, max_length=2048)
+
+
+GitProvider = Literal["github", "gitlab"]
+
+
+@router.get("/git-connections")
+async def list_git_connections(owner: Owner, db: Database):
+    rows = await db.scalars(select(ProviderConnection).where(
+        ProviderConnection.owner_id == owner, ProviderConnection.provider.in_(("git-github", "git-gitlab"))))
+    return [{"provider": row.provider.removeprefix("git-"), "account": row.display_name} for row in rows]
+
+
+@router.post("/git-connections/{provider}")
+async def connect_git_account(provider: GitProvider, payload: GitConnectionInput, owner: Owner, db: Database, request: Request):
+    token = payload.token.strip()
+    profile = await provider_request(request.app.state.http, provider, token, "GET", "/user")
+    account = profile.get("login" if provider == "github" else "username")
+    if not isinstance(account, str) or not account:
+        raise HTTPException(502, "The Git host did not return an account name.")
+    connection = await db.get(ProviderConnection, (owner, f"git-{provider}"))
+    if connection is None:
+        connection = ProviderConnection(owner_id=owner, provider=f"git-{provider}", encrypted_token="", display_name="")
+        db.add(connection)
+    connection.encrypted_token = cipher(get_settings()).encrypt(token.encode()).decode()
+    connection.display_name = account[:120]
+    await db.commit()
+    return {"provider": provider, "account": connection.display_name}
+
+
+@router.post("/git-connections/{provider}/disconnect")
+async def disconnect_git_account(provider: GitProvider, owner: Owner, db: Database):
+    await db.execute(delete(ProviderConnection).where(
+        ProviderConnection.owner_id == owner, ProviderConnection.provider == f"git-{provider}"))
+    await db.commit()
+    return {"connected": False}
+
+
+@router.get("/git-repositories/{provider}")
+async def list_git_repositories(provider: GitProvider, owner: Owner, db: Database, request: Request):
+    token = await connected_token(db, owner, provider)
+    if token is None:
+        raise HTTPException(409, "Connect this Git account before browsing its repositories.")
+    path = "/user/repos" if provider == "github" else "/projects"
+    params = {"per_page": 100, "sort": "updated"} if provider == "github" else {"per_page": 100, "membership": "true", "order_by": "last_activity_at"}
+    rows = await provider_request(request.app.state.http, provider, token, "GET", path, params=params)
+    if not isinstance(rows, list):
+        raise HTTPException(502, "The Git host returned an invalid repository list.")
+    result = []
+    for row in rows:
+        url = row.get("html_url" if provider == "github" else "web_url")
+        if not isinstance(url, str):
+            continue
+        try:
+            remote = public_clone_url(url)
+        except HTTPException:
+            continue
+        if HOSTS[provider] not in remote:
+            continue
+        result.append({"name": row.get("full_name" if provider == "github" else "path_with_namespace") or remote,
+                       "url": remote, "private": bool(row.get("private" if provider == "github" else "visibility") == (True if provider == "github" else "private"))})
+    return result
 
 
 @router.post("/connections/cursor")
@@ -603,14 +735,63 @@ async def open_side_chat(payload: OpenSideChat, thread: ThreadAccess, db: Databa
 @router.get("/projects/{project_id}/pull-requests", response_model=list[PullRequest])
 async def project_pull_requests(project: ProjectAccess, db: Database, request: Request):
     remote = project.repository_url
+    provider = provider_for_url(remote) if remote else None
+    token = await connected_token(db, project.owner_id, provider) if provider else None
     await db.commit()
-    return await fetch_pull_requests(request.app.state.http, remote)
+    return await fetch_pull_requests(request.app.state.http, remote, token=token)
+
+
+ReviewNumber = Annotated[int, Path(gt=0, le=2**31 - 1)]
+
+
+@router.post("/threads/{thread_id}/git-requests", status_code=201)
+async def create_git_request(payload: GitRequestCreate, thread: ThreadAccess, owner: Owner, db: Database, request: Request):
+    project = await db.scalar(select(Project).where(Project.id == thread.project_id, Project.owner_id == owner))
+    if not project or not project.repository_url:
+        raise HTTPException(409, "Connect a GitHub or GitLab repository first.")
+    provider, _ = api_repository_path(project.repository_url)
+    token = await connected_token(db, owner, provider)
+    if token is None:
+        raise HTTPException(409, "Connect your Git account before creating a pull request.")
+    branches = await run_in_threadpool(call_repository, thread_repo(thread).branches)
+    if branches["current"] not in branches["local"]:
+        raise HTTPException(409, "Switch to a thread branch before creating a pull request.")
+    await db.commit()
+    return await create_request(request.app.state.http, project.repository_url, token, branches["current"],
+                                payload.target_branch, payload.title.strip(), payload.description, payload.draft)
+
+
+@router.post("/projects/{project_id}/pull-requests/{number}/manage")
+async def manage_git_request(number: ReviewNumber, payload: GitRequestUpdate,
+                             project: ProjectAccess, db: Database, request: Request):
+    provider, _ = api_repository_path(project.repository_url)
+    token = await connected_token(db, project.owner_id, provider)
+    if token is None:
+        raise HTTPException(409, "Connect your Git account to manage pull requests.")
+    if payload.title is None and payload.description is None and payload.state is None:
+        raise HTTPException(422, "Choose a pull request field to update.")
+    await db.commit()
+    return await update_request(request.app.state.http, project.repository_url, token, number,
+                                payload.title, payload.description, payload.state)
+
+
+@router.post("/projects/{project_id}/pull-requests/{number}/merge")
+async def merge_git_request(number: ReviewNumber, payload: GitRequestMerge,
+                            project: ProjectAccess, db: Database, request: Request):
+    provider, _ = api_repository_path(project.repository_url)
+    token = await connected_token(db, project.owner_id, provider)
+    if token is None:
+        raise HTTPException(409, "Connect your Git account to merge pull requests.")
+    await db.commit()
+    return await merge_request(request.app.state.http, project.repository_url, token, number, payload.head)
 
 
 @router.get("/projects/{project_id}/pull-requests/{number}/checks")
 async def project_pull_request_checks(number: Annotated[int, Path(gt=0, le=2**31 - 1)],
                                       project: ProjectAccess, db: Database, request: Request):
-    host = ReviewHost(request.app.state.http, project.repository_url, number)
+    provider = provider_for_url(project.repository_url)
+    token = await connected_token(db, project.owner_id, provider) if provider else None
+    host = ReviewHost(request.app.state.http, project.repository_url, number, token)
     await db.commit()
     head = await host.head()
     return {"head": head, "checks": await host.checks(head)}
@@ -641,8 +822,10 @@ async def update_pull_request_link(payload: PullRequestLink, thread: ThreadAcces
         return {"linked": True}
     project = await db.get(Project, thread.project_id) if thread.project_id else None
     remote = project.repository_url if project else None
+    provider = provider_for_url(remote) if remote else None
+    token = await connected_token(db, project.owner_id, provider) if provider else None
     await db.commit()
-    pull, = await fetch_pull_requests(request.app.state.http, remote, payload.number)
+    pull, = await fetch_pull_requests(request.app.state.http, remote, payload.number, token)
     if pull.number != payload.number:
         raise HTTPException(502, "The Git host returned a different pull request.")
     db.add(LinkedPullRequest(thread_id=thread_id, number=pull.number, title=pull.title))
@@ -655,7 +838,6 @@ async def update_pull_request_link(payload: PullRequestLink, thread: ThreadAcces
     return {"linked": True}
 
 
-ReviewNumber = Annotated[int, Path(gt=0, le=2**31 - 1)]
 ReviewAction = Annotated[ReviewRequest | ApplyEdit | PublishComment | RetryCI, Body(discriminator="action")]
 
 
@@ -664,7 +846,9 @@ async def review_context(thread: Conversation, owner: str, db: Database, request
     if not project:
         raise HTTPException(409, "Open a project thread before starting a pull request review.")
     task = await db.get(ConversationTask, thread.id)
-    return project.id, thread.id, task.agent_id if task else "default", ReviewHost(request.app.state.http, project.repository_url, number)
+    provider = provider_for_url(project.repository_url) if project.repository_url else None
+    token = await connected_token(db, owner, provider) if provider else None
+    return project.id, thread.id, task.agent_id if task else "default", ReviewHost(request.app.state.http, project.repository_url, number, token)
 
 
 @router.get("/threads/{thread_id}/pull-requests/{number}/review")
@@ -816,8 +1000,10 @@ async def connect_repository(payload: ConnectRepository, project: ProjectAccess,
 async def clone_project(_: Approval, project: ProjectAccess, db: Database):
     repository = Repository(project.id)
     url = public_clone_url(project.repository_url)
+    provider = provider_for_url(url)
+    token = await connected_token(db, project.owner_id, provider) if provider else None
     await db.commit()
-    await run_in_threadpool(call_repository, repository.clone, url)
+    await run_in_threadpool(call_repository, repository.clone, url, token)
     return await run_in_threadpool(call_repository, repository.status)
 
 
@@ -849,9 +1035,95 @@ async def write_file(payload: FileWrite, repo: RepoAccess, db: Database):
     return await run_in_threadpool(call_repository, repo.write_file, payload.path, payload.content, payload.expected)
 
 
+@router.post("/threads/{thread_id}/file/delete")
+async def delete_file(payload: FileDelete, repo: RepoAccess, db: Database):
+    await db.commit()
+    return await run_in_threadpool(call_repository, repo.delete_file, payload.path, payload.expected)
+
+
 @router.get("/threads/{thread_id}/diff")
 async def diff(repo: RepoAccess):
     return await run_in_threadpool(call_repository, repo.changes)
+
+
+@router.get("/threads/{thread_id}/git-branches")
+async def thread_git_branches(repo: RepoAccess):
+    return await run_in_threadpool(call_repository, repo.branches)
+
+
+@router.get("/projects/{project_id}/git-branches")
+async def remote_git_branches(project: ProjectAccess, db: Database, request: Request):
+    provider, path = api_repository_path(project.repository_url)
+    token = await connected_token(db, project.owner_id, provider)
+    if token is None:
+        raise HTTPException(409, "Connect your Git account to browse remote branches.")
+    rows = await provider_request(request.app.state.http, provider, token, "GET", path + "/branches", params={"per_page": 100})
+    if not isinstance(rows, list):
+        raise HTTPException(502, "The Git host returned an invalid branch list.")
+    return [row["name"] for row in rows if isinstance(row, dict) and isinstance(row.get("name"), str)][:100]
+
+
+@router.post("/threads/{thread_id}/git-stage")
+async def stage_git_file(payload: GitStage, repo: RepoAccess, db: Database):
+    await db.commit()
+    return await run_in_threadpool(call_repository, repo.stage, payload.path, payload.staged)
+
+
+@router.post("/threads/{thread_id}/git-commit")
+async def commit_git_files(payload: GitCommit, repo: RepoAccess, db: Database):
+    await db.commit()
+    return await run_in_threadpool(call_repository, repo.commit_staged, payload.title.strip())
+
+
+@router.post("/threads/{thread_id}/git-suggest")
+async def suggest_git_text(payload: GitSuggest, thread: ThreadAccess, owner: Owner, db: Database, request: Request):
+    repo = thread_repo(thread)
+    task = await db.get(ConversationTask, thread.id)
+    model = await require_agent(db, owner, get_settings(), task.agent_id if task else "default")
+    if payload.kind == "commit":
+        changes = await run_in_threadpool(call_repository, repo.changes)
+        context = (changes["status"] + "\n" + changes["staged_diff"] + "\n" + changes["unstaged_diff"])[:24_000]
+        if not context.strip():
+            raise HTTPException(409, "Make a change before generating a commit message.")
+        instruction = "Write one concise Git commit subject (under 100 characters). Output only the subject."
+    else:
+        context = await run_in_threadpool(call_repository, run_git, repo.worktree(), "log", "-n", "12", "--format=%s%n%b")
+        if not context.strip():
+            raise HTTPException(409, "Commit changes before generating a pull request description.")
+        instruction = "Write a concise pull request title and description from these commits. First line: title. Then a blank line and a summary."
+    answer = await complete(request.app.state.http, model, instruction, [{"role": "user", "content": context[:24_000]}])
+    db.add(usage_record(owner, model, answer, get_settings()))
+    await db.commit()
+    return {"text": answer.text[:20_000]}
+
+
+@router.post("/threads/{thread_id}/git-branch")
+async def change_git_branch(payload: GitBranch, thread: ThreadAccess, owner: Owner, db: Database):
+    project = await db.scalar(select(Project).where(Project.id == thread.project_id, Project.owner_id == owner))
+    if project is None:
+        raise HTTPException(404, "Project not found.")
+    provider = provider_for_url(project.repository_url) if project.repository_url else None
+    token = await connected_token(db, owner, provider) if provider else None
+    await db.commit()
+    return await run_in_threadpool(call_repository, thread_repo(thread).switch_branch,
+                                   payload.name, payload.source, project.repository_url, token)
+
+
+@router.post("/threads/{thread_id}/git-pull")
+async def pull_git_updates(payload: GitPull, thread: ThreadAccess, owner: Owner, db: Database):
+    project = await db.scalar(select(Project).where(Project.id == thread.project_id, Project.owner_id == owner))
+    if not project or not project.repository_url:
+        raise HTTPException(409, "Connect a repository before pulling updates.")
+    provider = provider_for_url(project.repository_url)
+    token = await connected_token(db, owner, provider) if provider else None
+    await db.commit()
+    return await run_in_threadpool(call_repository, thread_repo(thread).pull, project.repository_url, payload.source, token)
+
+
+@router.post("/threads/{thread_id}/git-branch-delete")
+async def delete_git_branch(payload: GitBranchDelete, repo: RepoAccess, db: Database):
+    await db.commit()
+    return await run_in_threadpool(call_repository, repo.delete_branch, payload.name)
 
 
 @router.get("/threads/{thread_id}/checkpoints")
@@ -869,10 +1141,14 @@ async def checkpoint(payload: Checkpoint, repo: RepoAccess, db: Database):
 async def publish_branch(payload: PublishBranch, thread: ThreadAccess, owner: Owner, db: Database):
     project = await db.scalar(select(Project).where(Project.id == thread.project_id, Project.owner_id == owner))
     if not project or not project.repository_url:
-        raise HTTPException(409, "Connect a GitHub repository before publishing.")
+        raise HTTPException(409, "Connect a Git repository before publishing.")
+    provider = provider_for_url(project.repository_url)
+    token = payload.github_token or (await connected_token(db, owner, provider) if provider else None)
+    if token is None:
+        raise HTTPException(409, "Connect your Git account or enter a repository write token before pushing.")
     await db.commit()
     repo = thread_repo(thread)
-    return await run_in_threadpool(call_repository, repo.push, project.repository_url, payload.github_token)
+    return await run_in_threadpool(call_repository, repo.push, project.repository_url, token)
 
 
 @router.post("/threads/{thread_id}/restore")

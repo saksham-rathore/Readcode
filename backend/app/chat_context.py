@@ -22,12 +22,13 @@ def _safe_source(path: str) -> bool:
     )
 
 
-def prepare_chat_context(project_id: str, thread_id: str, repository_url: str | None, prompt: str) -> str:
+def prepare_chat_context(project_id: str, thread_id: str, repository_url: str | None, prompt: str,
+                         token: str | None = None) -> str:
     repo = Repository(project_id, thread_id)
     if not repo.imported:
         if not repository_url:
             raise HTTPException(409, "Connect or import a repository before editing files.")
-        repo.clone(public_clone_url(repository_url))
+        repo.clone(public_clone_url(repository_url), token)
     if not repo.ready:
         repo.open_worktree()
 

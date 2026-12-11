@@ -8,7 +8,7 @@ from .coding_agent import complete_with_tools
 from .custom_agents import require_agent
 from .database import SessionLocal
 from .model_usage import usage_record
-from .models import AgentExecution, Conversation, Message, now_utc
+from .models import AgentEvent, AgentExecution, Conversation, Message, now_utc
 from .repository import Repository
 from .usage_limits import UsageLimit
 from .config import get_settings
@@ -16,7 +16,15 @@ from .config import get_settings
 
 def execution_view(row: AgentExecution) -> dict:
     return {"id": row.id, "state": row.state, "reset_at": row.reset_at.isoformat() if row.reset_at else None,
-            "snoozed": row.snoozed, "reason": "usage_limit"}
+            "snoozed": row.snoozed, "reason": "usage_limit" if row.state in {"PAUSED_USAGE_LIMIT", "RESUME_SCHEDULED"} else "manual" if row.state == "PAUSED_MANUAL" else "running"}
+
+
+async def append_agent_event(db, execution_id: str, kind: str, payload: dict) -> dict:
+    event = AgentEvent(execution_id=execution_id, kind=kind, payload=payload)
+    db.add(event)
+    await db.commit()
+    return {"id": event.id, "kind": kind, "payload": payload,
+            "created_at": event.created_at.isoformat()}
 
 
 async def resume_one(execution_id: str, client):
@@ -46,8 +54,13 @@ async def resume_one(execution_id: str, client):
                 row.snapshot = json.dumps(snapshot)
                 row.updated_at = now_utc()
                 await db.commit()
+            async def on_event(kind: str, payload: dict):
+                await db.refresh(row)
+                if row.state != "RUNNING":
+                    raise RuntimeError("Execution was cancelled")
+                await append_agent_event(db, row.id, kind, payload)
             answer = await complete_with_tools(client, model, row.system_prompt,
-                [], repo, row.repository_url, progress=progress, resume_state=json.loads(row.snapshot))
+                [], repo, row.repository_url, progress=progress, resume_state=json.loads(row.snapshot), on_event=on_event)
             # State update and messages are committed together; a cancelled execution cannot publish a reply.
             await db.refresh(row)
             if row.state != "RUNNING":

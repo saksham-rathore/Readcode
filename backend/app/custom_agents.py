@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .config import Settings
 from .model_providers import Model, get_model
 from .models import CustomAgent, ProviderConnection
+from .plan_access import has_server_model_access
 
 
 def cipher(settings: Settings) -> Fernet:
@@ -61,4 +62,7 @@ async def require_agent(db: AsyncSession, owner: str, settings: Settings, agent_
         except InvalidToken:
             raise HTTPException(503, "This agent's key could not be read. Save it again.") from None
         return Model(agent.label, agent.model, agent.base_url, SecretStr(key), agent.protocol, 0.2)
-    return get_model(settings, agent_id)
+    model = get_model(settings, agent_id)
+    if not await has_server_model_access(db, owner):
+        raise HTTPException(403, "An active Plus or Pro plan is required for included models. Add your own API key to use a personal model.")
+    return model

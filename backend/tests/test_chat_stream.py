@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 import app.main as main_module
 from app.database import Base, get_session
 from app.model_providers import Model
-from app.models import Conversation, Message, ModelUsage, Project
+from app.models import AgentEvent, Conversation, Message, ModelUsage, Project
 from app.repository import Repository
 
 
@@ -69,11 +69,20 @@ class ChatStreamTests(unittest.IsolatedAsyncioTestCase):
                     response = await client.post("/v1/chat/stream", headers={"X-User-ID": "stream-test"}, json={
                         "conversation_id": conversation_id, "prompt": "Create a checkout page",
                     })
-                self.assertEqual([json.loads(line)["type"] for line in response.text.splitlines()], ["delta", "done"])
+                chunks = [json.loads(line) for line in response.text.splitlines()]
+                self.assertEqual(chunks[0]["type"], "execution")
+                self.assertEqual([chunk["type"] for chunk in chunks[-2:]], ["delta", "done"])
+                activity = [chunk["event"] for chunk in chunks if chunk["type"] == "agent_event"]
+                self.assertTrue(any(event["kind"] == "tool_started" and event["payload"]["name"] == "write_file" for event in activity))
+                change = next(event for event in activity if event["kind"] == "file_changed")
+                self.assertEqual(change["payload"]["action"], "created")
+                self.assertIn("+export default function Checkout()", change["payload"]["diff"])
                 self.assertIn("Checkout", repo.read_file("src/app/checkout/page.tsx")["content"])
                 async with sessions() as db:
                     messages = (await db.scalars(select(Message).order_by(Message.created_at))).all()
+                    stored_events = (await db.scalars(select(AgentEvent).order_by(AgentEvent.id))).all()
                 self.assertEqual([message.role for message in messages], ["user", "assistant"])
+                self.assertEqual([event.kind for event in stored_events], [event["kind"] for event in activity])
         finally:
             main_module.app.dependency_overrides.clear()
             await provider.aclose()

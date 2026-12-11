@@ -61,14 +61,14 @@ class ApplyEdit(ReviewTarget):
 class PublishComment(BaseModel):
     action: Literal["comment"]
     head: str = Field(pattern=r"^[a-f0-9]{40}$")
-    token: SecretStr = Field(min_length=1, max_length=512)
+    token: SecretStr | None = Field(default=None, max_length=512)
     body: str = Field(min_length=1, max_length=4000, pattern=r"\S")
 
 
 class RetryCI(BaseModel):
     action: Literal["retry"]
     head: str = Field(pattern=r"^[a-f0-9]{40}$")
-    token: SecretStr = Field(min_length=1, max_length=512)
+    token: SecretStr | None = Field(default=None, max_length=512)
     run_id: int = Field(gt=0, le=2**53 - 1)
 
 
@@ -87,7 +87,7 @@ def edited_content(content: str, edit: Edit) -> str:
 
 
 class ReviewHost:
-    def __init__(self, client: httpx.AsyncClient, remote: str | None, number: int):
+    def __init__(self, client: httpx.AsyncClient, remote: str | None, number: int, token: str | None = None):
         api, _, key = pull_request_urls(remote)
         self.client = client
         self.remote = public_clone_url(remote)
@@ -95,11 +95,13 @@ class ReviewHost:
         self.project = api.rsplit("/", 1)[0]
         self.pull = f"{api}/{number}"
         self.ref = f"refs/pull/{number}/head" if self.github else f"refs/merge-requests/{number}/head"
+        self.token = SecretStr(token) if token else None
 
     async def request(self, url: str, *, params=None, token: SecretStr | None = None, post: dict | None = None):
         headers = {"Accept": "application/json", "User-Agent": "Readcode"}
-        if token:
-            value = token.get_secret_value().strip()
+        credential = token or self.token
+        if credential:
+            value = credential.get_secret_value().strip()
             if not value or any(not 33 <= ord(char) <= 126 for char in value):
                 raise HTTPException(422, "Enter a valid Git host access token.")
             headers["Authorization"] = f"Bearer {value}"
@@ -223,7 +225,9 @@ class ReviewRepository(Repository):
                 return self.worktree()
             if not self.imported:
                 run_git(self.root, "init", "--bare", "--template=", str(self.base))
-            run_git(self.base, "fetch", "--no-tags", "--depth=1", "--", self.host.remote, self.host.ref, timeout=20)
+            run_git(self.base, "fetch", "--no-tags", "--depth=1", "--", self.host.remote, self.host.ref, timeout=20,
+                    authorization=self.host.token.get_secret_value() if self.host.token else None,
+                    authorization_username="oauth2" if not self.host.github else "x-access-token")
             if run_git(self.base, "rev-parse", "--verify", "FETCH_HEAD").strip() != self.head:
                 raise HTTPException(409, "The pull request changed during checkout. Refresh the review.")
             self.tree.parent.mkdir(parents=True, exist_ok=True)
