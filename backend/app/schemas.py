@@ -52,6 +52,7 @@ class WorkspaceModelRead(BaseModel):
     model: str
     available: bool
     access: Literal["included", "plan_required", "setup_required", "personal"] = "personal"
+    provider: str | None = None
 
 
 class ThreadCreate(BaseModel):
@@ -69,7 +70,10 @@ class ThreadRead(BaseModel):
     project_id: str | None
     title: str
     agent_id: str
-    avatar: Literal["clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star"]
+    avatar: Literal["clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star",
+                    "svg_29", "svg_20", "svg_25", "svg_21", "svg_13", "svg_16",
+                    "svg_17", "svg_23", "svg_5", "svg_10", "svg_22", "svg_8",
+                    "svg_11", "svg_9", "svg_12", "svg_24", "svg_15"]
     preview: str = ""
     preview_role: str | None = None
     task_status: Literal["open", "in_progress", "done"]

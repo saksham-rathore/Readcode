@@ -3,8 +3,7 @@
 import { useTransientText } from "./useTransientText";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { CaretDownIcon, CubeIcon, GithubLogoIcon, RobotIcon } from "@phosphor-icons/react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent } from "./api";
 
 type TokenBudget = { period: string; limit: number; used: number; partial: boolean; resets_at: string };
@@ -14,33 +13,25 @@ type ModelTotal = {
   input_tokens: number | null; output_tokens: number | null; estimated_cost_usd: number | null;
   requests_with_tokens: number; priced_requests: number;
 };
-type Usage = { models: ModelTotal[]; budgets: TokenBudget[]; cost_budgets: CostBudget[] };
+type ModelRate = { provider: string | null; model: string; input: number; output: number; source: string | null; long_context_after_tokens: number | null; long_context_input: number | null; long_context_output: number | null };
+type Usage = { models: ModelTotal[]; budgets: TokenBudget[]; cost_budgets: CostBudget[]; prices?: ModelRate[] };
 
 const number = new Intl.NumberFormat();
 const dollars = (value: number) => value > 0 && value < 0.000001 ? "<$0.000001" : `$${value.toFixed(value > 0 && value < 0.01 ? 6 : 2)}`;
-// First-party standard rates per million tokens: https://platform.claude.com/docs/en/about-claude/pricing
-// Only used as an estimate when Readcode has no configured price for a completed request.
-const standardRates: Record<string, { input: number; output: number }> = {
-  "claude-haiku-5-5": { input: 0.10, output: 0.50 },
-  "claude-sonnet-5-5": { input: 2, output: 10 },
+const pricingPages: Record<string, string> = {
+  anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+  openai: "https://developers.openai.com/api/docs/pricing",
+  gemini: "https://ai.google.dev/gemini-api/docs/pricing",
+  groq: "https://console.groq.com/docs/models",
+  xai: "https://docs.x.ai/developers/pricing",
 };
-
-function ModelIcon({ agent }: { agent?: Agent }) {
-  if (!agent) return <RobotIcon size={19} aria-hidden="true" />;
-  if (agent.id === "cursor") return <CubeIcon size={19} weight="fill" aria-hidden="true" />;
-  if (agent.id === "copilot") return <GithubLogoIcon size={19} weight="fill" aria-hidden="true" />;
-  if (agent.id.startsWith("custom-")) return <RobotIcon size={19} aria-hidden="true" />;
-  const name = agent.label.toLowerCase();
-  const file = name.includes("anthropic") ? "claude-color.png" : name.includes("gemini") ? "gemini-color.png" : name.includes("grok") ? "grok.png" : "openai.png";
-  return <Image src={`/landing/providers/${file}`} alt="" width={21} height={21} />;
-}
 
 function resetLabel(value: string) {
   const days = Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
   return days === 0 ? "Resets today" : `Resets in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
-export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; onChangeModel: () => void }) {
+export default function SidebarUsage({ agent }: { agent?: Agent }) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useTransientText();
 
@@ -58,7 +49,7 @@ export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; 
     const interval = window.setInterval(() => { if (!document.hidden) void refresh(); }, 30_000);
     window.addEventListener("readcode:usage-updated", refresh);
     return () => { controller.abort(); window.clearInterval(interval); window.removeEventListener("readcode:usage-updated", refresh); };
-  }, []);
+  }, [setError]);
 
   const exact = usage?.models.filter(item => item.model === agent?.model && item.provider === agent?.label) ?? [];
   const sameModel = usage?.models.filter(item => item.model === agent?.model) ?? [];
@@ -68,34 +59,43 @@ export default function SidebarUsage({ agent, onChangeModel }: { agent?: Agent; 
   const output = modelRows.reduce((sum, item) => sum + (item.output_tokens ?? 0), 0);
   const completeTokens = modelRows.every(item => item.requests_with_tokens === item.requests && item.input_tokens !== null && item.output_tokens !== null);
   const completeCost = modelRows.every(item => item.priced_requests === item.requests && item.estimated_cost_usd !== null);
-  const standardRate = agent?.label.toLowerCase().includes("anthropic") ? standardRates[agent.model] : undefined;
-  const standardEstimate = requests > 0 && completeTokens && modelRows.every(item => item.priced_requests === 0) && standardRate;
-  const cost = requests === 0 ? 0 : completeCost ? modelRows.reduce((sum, item) => sum + (item.estimated_cost_usd ?? 0), 0) : standardEstimate ? (input * standardRate.input + output * standardRate.output) / 1_000_000 : null;
+  const rate = usage?.prices?.find(item => item.model === agent?.model && item.provider === agent?.provider)
+    ?? usage?.prices?.find(item => item.model === agent?.model && item.provider === null);
+  const standardEstimate = requests > 0 && completeTokens && modelRows.every(item => item.priced_requests === 0) && rate && !rate.long_context_after_tokens;
+  const cost = requests === 0 ? 0 : completeCost ? modelRows.reduce((sum, item) => sum + (item.estimated_cost_usd ?? 0), 0) : standardEstimate ? (input * rate.input + output * rate.output) / 1_000_000 : null;
   const tokenText = requests === 0 ? "0" : completeTokens ? number.format(input + output) : "Unavailable";
+  const pricingPage = (agent?.provider && pricingPages[agent.provider]) ?? rate?.source;
+  const tokenBudget = usage?.budgets.find(budget => budget.period === "weekly") ?? usage?.budgets[0];
+  const costBudget = tokenBudget ? undefined : (usage?.cost_budgets.find(budget => budget.period === "weekly") ?? usage?.cost_budgets[0]);
+  const primaryBudget = tokenBudget ?? costBudget;
+  const used = tokenBudget?.used ?? costBudget?.used_usd ?? 0;
+  const limit = tokenBudget?.limit ?? costBudget?.limit_usd ?? 0;
+  const percent = limit > 0 ? Math.round(used / limit * 100) : 0;
 
-  return <section className="workspace-guide-usage" aria-label="Model usage limits">
-    <div className="workspace-guide-usage-heading"><strong>Model</strong><button type="button" onClick={onChangeModel} aria-label={`Change model, current model ${agent?.model ?? "none"}`}><span className="workspace-guide-usage-icon"><ModelIcon agent={agent} /></span><span title={agent?.model ?? "Choose a model"}>{agent?.model ?? "Choose a model"}</span><CaretDownIcon size={12} aria-hidden="true" /></button></div>
-    <div className="workspace-guide-usage-title"><strong>Usage at a glance</strong><span>Selected model</span></div>
-    {error && <p role="status">Usage unavailable: {error}</p>}
-    {!error && usage === null && <p role="status">Loading usage…</p>}
+  return <section className="workspace-guide-usage workspace-usage-card" aria-label="Model usage">
+    {error && <p className="workspace-usage-status" role="status">Usage unavailable: {error}</p>}
+    {!error && usage === null && <p className="workspace-usage-status" role="status">Loading usage…</p>}
     {!error && usage && <>
-      <div className="workspace-guide-usage-stats">
-        <div><span>Tokens</span><strong>{tokenText}</strong></div>
+      <div className="workspace-usage-summary">
+        <div className="workspace-usage-summary-title"><strong>Usage</strong>{primaryBudget && <span>{percent}% used</span>}</div>
+        <p>{primaryBudget ? `Workspace ${primaryBudget.period} ${tokenBudget ? "token" : "cost"} limit · ${resetLabel(primaryBudget.resets_at)}` : requests === 0 ? "No recorded requests yet" : `${number.format(requests)} ${requests === 1 ? "request" : "requests"} recorded`}</p>
+        {primaryBudget && <progress aria-label={`${primaryBudget.period} ${tokenBudget ? "token" : "cost"} limit used`} max={100} value={Math.min(percent, 100)} />}
+      </div>
+      <div className="workspace-usage-metrics">
+        <div><span>Tokens used</span><strong>{tokenText}</strong></div>
         <div><span>Estimated cost</span><strong>{cost === null ? "—" : dollars(cost)}</strong></div>
       </div>
-      <p className="workspace-guide-usage-detail">{requests === 0 ? "No recorded requests yet" : completeTokens ? `${number.format(input)} input · ${number.format(output)} output` : "Some requests did not return token counts"}{standardEstimate ? " · Standard-rate estimate" : ""}</p>
-      <div className="workspace-guide-usage-title workspace-guide-usage-limits"><strong>Workspace limits</strong></div>
+      <details className="workspace-usage-details">
+        <summary>Pricing and limits<CaretDownIcon size={14} aria-hidden="true" /></summary>
+        <div className="workspace-usage-details-body">
+          <div><strong>Token breakdown</strong><p>{requests === 0 ? "No recorded requests yet" : completeTokens ? `${number.format(input)} input · ${number.format(output)} output` : "Some requests did not return token counts"}{standardEstimate ? " · Standard-rate estimate" : ""}</p></div>
+          <div><strong>Price per 1M tokens</strong><p>{rate ? `$${rate.input} input · $${rate.output} output` : "Rate unavailable for this model"}</p>{rate?.long_context_after_tokens && <p>Over {number.format(rate.long_context_after_tokens)} prompt tokens: ${rate.long_context_input} input · ${rate.long_context_output} output</p>}{pricingPage && <a href={pricingPage} target="_blank" rel="noopener noreferrer">Official pricing</a>}</div>
+          <div><strong>Workspace limits</strong>{usage.budgets.length === 0 && usage.cost_budgets.length === 0 ? <p>No Readcode budget configured. Provider account limits are unavailable here.{agent?.provider === "anthropic" && <> <a href="https://platform.claude.com/usage/limits" target="_blank" rel="noopener noreferrer">View Claude limits</a></>}</p> : <>
+            {usage.budgets.map(budget => <p key={budget.period}>{budget.period} tokens: {number.format(budget.used)} / {number.format(budget.limit)} · {resetLabel(budget.resets_at)}{budget.partial ? " · Some usage may be missing" : ""}</p>)}
+            {usage.cost_budgets.map(budget => <p key={`${budget.period}-cost`}>{budget.period} cost: {dollars(budget.used_usd)} / {dollars(budget.limit_usd)} · {resetLabel(budget.resets_at)}{budget.partial ? " · Some costs may be missing" : ""}</p>)}
+          </>}</div>
+        </div>
+      </details>
     </>}
-    {!error && usage && usage.budgets.length === 0 && usage.cost_budgets.length === 0 && <p className="workspace-guide-usage-empty">No Readcode budget configured. Provider account limits are not available through this model connection.{agent?.label.toLowerCase().includes("anthropic") && <> <a href="https://platform.claude.com/usage/limits" target="_blank" rel="noopener noreferrer">View Claude limits</a></>}</p>}
-    {!error && usage?.budgets.map(budget => <div className="workspace-guide-usage-budget" key={budget.period}>
-      <div><span>{budget.period} tokens · {resetLabel(budget.resets_at)}</span><strong>{number.format(budget.used)} / {number.format(budget.limit)}</strong></div>
-      <progress aria-label={`${budget.period} token limit`} max={budget.limit || 1} value={Math.min(budget.used, budget.limit)} />
-      {budget.partial && <small>Some usage may be missing</small>}
-    </div>)}
-    {!error && usage?.cost_budgets.map(budget => <div className="workspace-guide-usage-budget" key={`${budget.period}-cost`}>
-      <div><span>{budget.period} cost · {resetLabel(budget.resets_at)}</span><strong>{dollars(budget.used_usd)} / {dollars(budget.limit_usd)}</strong></div>
-      <progress aria-label={`${budget.period} cost limit`} max={budget.limit_usd} value={Math.min(budget.used_usd, budget.limit_usd)} />
-      {budget.partial && <small>Some costs may be missing</small>}
-    </div>)}
   </section>;
 }

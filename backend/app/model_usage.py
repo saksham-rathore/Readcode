@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings
 from .model_providers import Completion, Model
+from .model_pricing import LONG_CONTEXT_PRICES, STANDARD_PRICES, rate_for_model
 from .models import ModelUsage, now_utc
 
 
@@ -36,14 +37,26 @@ class CostBudget(BaseModel):
     resets_at: datetime
 
 
+class ModelRate(BaseModel):
+    provider: str | None
+    model: str
+    input: float
+    output: float
+    source: str | None
+    long_context_after_tokens: int | None = None
+    long_context_input: float | None = None
+    long_context_output: float | None = None
+
+
 class UsageSummary(BaseModel):
     models: list[ModelTotals]
     budgets: list[TokenBudget]
     cost_budgets: list[CostBudget]
+    prices: list[ModelRate]
 
 
 def usage_record(owner: str, model: Model, completion: Completion, settings: Settings) -> ModelUsage:
-    price = settings.model_prices.get(model.model)
+    price, _ = rate_for_model(model, settings, completion.input_tokens)
     cost = None
     if price is not None and completion.input_tokens is not None and completion.output_tokens is not None:
         cost = (price.input * completion.input_tokens + price.output * completion.output_tokens) / 1_000_000
@@ -95,4 +108,17 @@ async def summarize_usage(db: AsyncSession, owner: str, settings: Settings) -> U
             budgets.append(TokenBudget(period=period, limit=token_limit, used=used or 0, partial=complete < requests, resets_at=end))
         if cost_limit is not None:
             cost_budgets.append(CostBudget(period=period, limit_usd=cost_limit, used_usd=cost or 0, partial=priced < requests, resets_at=end))
-    return UsageSummary(models=models, budgets=budgets, cost_budgets=cost_budgets)
+    prices = []
+    for (provider, model), (price, source) in STANDARD_PRICES.items():
+        if model in settings.model_prices:
+            continue
+        long_context = LONG_CONTEXT_PRICES.get((provider, model))
+        prices.append(ModelRate(
+            provider=provider, model=model, input=price.input, output=price.output, source=source,
+            long_context_after_tokens=long_context[0] if long_context else None,
+            long_context_input=long_context[1].input if long_context else None,
+            long_context_output=long_context[1].output if long_context else None,
+        ))
+    prices.extend(ModelRate(provider=None, model=model, input=price.input, output=price.output, source=None)
+                  for model, price in settings.model_prices.items())
+    return UsageSummary(models=models, budgets=budgets, cost_budgets=cost_budgets, prices=prices)

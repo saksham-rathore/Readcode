@@ -52,3 +52,33 @@ export function ScheduleDatePicker({ value, disabled, onChange }: {
     </div>
   </details></div>;
 }
+
+export function ScheduleTimePicker({ value, disabled, onChange }: {
+  value: string; disabled?: boolean; onChange: (value: string) => void;
+}) {
+  const [hour = "00", minute = "00"] = value.split(":");
+  const hour24 = Number(hour);
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+  function choose(nextHour: number, nextMinute: string, nextPeriod: string) {
+    const next24 = nextHour % 12 + (nextPeriod === "PM" ? 12 : 0);
+    onChange(`${String(next24).padStart(2, "0")}:${nextMinute}`);
+  }
+
+  return <div className="workspace-schedule-time"><span>Execution time</span>
+    <div className="workspace-schedule-time-fields" role="group" aria-label="Execution time">
+      <select aria-label="Hour" value={value ? String(hour12) : ""} disabled={disabled} onChange={event => choose(Number(event.target.value), minute, period)}>
+        <option value="" disabled>Hour</option>
+        {Array.from({ length: 12 }, (_, index) => index + 1).map(nextHour => <option key={nextHour} value={nextHour}>{String(nextHour).padStart(2, "0")}</option>)}
+      </select>
+      <span aria-hidden="true">:</span>
+      <select aria-label="Minute" value={value ? minute : ""} disabled={disabled} onChange={event => choose(hour12, event.target.value, period)}>
+        <option value="" disabled>Min</option>
+        {Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0")).map(nextMinute => <option key={nextMinute} value={nextMinute}>{nextMinute}</option>)}
+      </select>
+      <select aria-label="AM or PM" value={value ? period : ""} disabled={disabled} onChange={event => choose(hour12, minute, event.target.value)}>
+        <option value="" disabled>AM/PM</option><option value="AM">AM</option><option value="PM">PM</option>
+      </select>
+    </div>
+  </div>;
+}

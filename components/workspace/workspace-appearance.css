@@ -301,9 +301,9 @@
   background: var(--workspace-panel);
   box-shadow: none;
 }
-.workspace-shell .workspace-profile-popup .workspace-source-top { min-height: 64px; border-bottom: 1px solid var(--workspace-line); }
+.workspace-shell .workspace-profile-popup .workspace-source-top { min-height: 56px; border-bottom: 1px solid var(--workspace-line); }
 .workspace-shell .workspace-profile-popup .workspace-source-top h2 { font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
-.workspace-shell .workspace-profile-dialog-body .workspace-profile { gap: 12px; padding: 24px; }
+.workspace-shell .workspace-profile-dialog-body .workspace-profile { gap: 10px; padding: 20px; }
 .workspace-shell .workspace-profile-dialog-body .workspace-profile:first-child { border-color: var(--workspace-line); }
 .workspace-shell .workspace-profile :is(label, .workspace-profile-label) { font-size: 13px; font-weight: 550; line-height: 1.5; }
 .workspace-shell .workspace-profile :is(small, p) { font-size: 13px; line-height: 1.6; color: var(--workspace-muted); }
@@ -510,6 +510,8 @@
 }
 .workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview,
 .workspace-shell .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcuts-overview { margin-bottom: 8px; }
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview:not([data-section="tools"]) { margin-bottom: 0; }
+.workspace-shell .workspace-shortcuts-panel .workspace-shortcuts-overview[data-section="tools"] { margin-bottom: 12px; }
 .workspace-shell .workspace-shortcuts-panel :is(.workspace-shortcuts-expand, .workspace-shortcuts-back) {
   width: 30px;
   height: 30px;
@@ -592,7 +594,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   margin: 0 0 18px;
   padding: 4px;
@@ -815,7 +817,6 @@
 .workspace-shell .workspace-side-message { padding: 10px 12px; }
 .workspace-shell .workspace-repo-section { gap: 10px; padding: 16px 0; }
 .workspace-shell .workspace-schedule-picker[open] .workspace-schedule-picker-options { display: grid; gap: 4px; padding: 6px; }
-.workspace-shell .workspace-schedule-time-columns > div { display: grid; gap: 3px; }
 .workspace-shell .workspace-schedule-calendar-days { gap: 4px; }
 .workspace-shell .workspace-schedule-item { gap: 8px; padding: 14px 0; }
 .workspace-shell .workspace-schedule-item div { gap: 8px; margin-top: 2px; }
@@ -877,6 +878,7 @@
 .workspace-shell .workspace-repo { padding: 20px 18px 26px; }
 .workspace-repo-heading { margin-bottom: 20px; }
 .workspace-repo-heading h2 { font-size: 16px; font-weight: 600; }
+.workspace-shell .workspace-repo > .workspace-repo-section { margin: 0 0 18px; }
 .workspace-repo-panel-frame > .workspace-stack { gap: 14px; }
 .workspace-shell .workspace-repo-url { margin: 0 0 18px; font-size: 12px; }
 .workspace-repo-changes > button { justify-self: end; }

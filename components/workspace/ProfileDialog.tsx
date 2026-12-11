@@ -12,7 +12,7 @@ export default function ProfileDialog({ open, onOpenChange, portal, account, onP
   portal: RefObject<HTMLElement | null>;
   account: ProfileAccount | null;
   onProfileSaved: (account: ProfileAccount) => void;
-  onAgentCreated: (agent: Agent) => void;
+  onAgentCreated: (agents: Agent[]) => void;
 }) {
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal container={portal}>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Key, Monitor, Moon, Notebook, Sun } from "@phosphor-icons/react";
+import { Monitor, Moon, Notebook, Sun } from "@phosphor-icons/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./landing.css";
@@ -114,11 +114,10 @@ const modelProviders = [
   { name: "DeepSeek", logo: "deepseek-color" },
   { name: "Qwen", logo: "qwen-color" },
 ];
-const modelTape = [...modelProviders, { name: "OpenCode", logo: "opencode" }];
 
 function ModelRow() {
   return (
-    <div className="wrap model-row rv">
+    <div className="wrap model-row rv" id="models">
       <span>bring your model</span>
       <ul aria-label="Model options">
         {modelProviders.map(({ name, logo }) => (
@@ -140,248 +139,6 @@ function ModelRow() {
         </li>
       </ul>
     </div>
-  );
-}
-
-function ModelTape() {
-  const track = useRef<HTMLDivElement>(null);
-  const tween = useRef<gsap.core.Tween | null>(null);
-  const pausedRef = useRef(false);
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    const motion = gsap.matchMedia();
-    motion.add("(prefers-reduced-motion: no-preference)", () => {
-      tween.current = gsap.to(track.current, {
-        xPercent: -100 / 3,
-        duration: 28,
-        ease: "none",
-        repeat: -1,
-        paused: pausedRef.current,
-      });
-      return () => {
-        tween.current = null;
-      };
-    });
-    return () => motion.revert();
-  }, []);
-  function toggle() {
-    pausedRef.current = !pausedRef.current;
-    tween.current?.paused(pausedRef.current);
-    setPaused(pausedRef.current);
-  }
-  return (
-    <section className="model-showcase" id="models">
-      <div className="wrap">
-        <h2 className="rv">
-          bring the AI
-          <br />
-          you already use.
-        </h2>
-      </div>
-      <div className="model-tape" aria-label="Models and endpoints">
-        <div className="model-tape-track" ref={track}>
-          {[0, 1, 2].map((copy) => (
-            <div className="model-tape-set" key={copy} aria-hidden={copy !== 0}>
-              {modelTape.map(({ name, logo }) => (
-                <span className="model-tape-item" key={name}>
-                  <i aria-hidden="true">
-                    <Image
-                      className="model-logo"
-                      src={`/landing/providers/${logo}.png`}
-                      alt=""
-                      width={20}
-                      height={20}
-                    />
-                  </i>
-                  {name}
-                </span>
-              ))}
-              <span className="model-tape-item">
-                <i aria-hidden="true"><Key size={20} /></i>
-                Your API key
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="model-copy wrap">
-        <p>Pick a configured model for each thread.</p>
-        <p>Open Usage to see reported tokens and estimated cost by model.</p>
-        <div>
-          <p>Bring your own API key through the backend configuration.</p>
-          <button type="button" onClick={toggle}>
-            {paused ? "play the tape" : "pause the tape"}
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SleepingDuck() {
-  return (
-    <div className="pricing-duck" aria-hidden="true">
-      <span className="duck-z duck-z-one">z</span>
-      <span className="duck-z duck-z-two">z</span>
-      <svg className="duck-sprite" viewBox="-2 -3 38 24" shapeRendering="crispEdges">
-        <path
-          d="M24 0H26V1H27V2H28V5H29V7H30V11H32V12H33V13H34V15H29V16H27V17H25V18H18V17H14V18H13V19H11V20H1V19H0V13H1V11H2V10H3V9H5V8H12V7H13V6H14V5H15V4H17V3H20V2H23V1H24Z"
-          fill="#252e39"
-        />
-        <path
-          d="M24 1H26V2H27V5H28V7H29V14H28V15H26V16H25V17H18V16H16V15H15V16H14V14H13V16H12V18H11V19H1V13H2V11H3V10H5V9H12V10H13V8H14V7H15V6H17V5H20V4H23V3H24Z"
-          fill="#fffaf0"
-        />
-        <path d="M27 5H28V7H29V14H28V15H26V16H25V17H18V16H24V15H25V14H27ZM1 18H11V19H1Z" fill="#f1e5d2" />
-        <path d="M20 12H24V13H20ZM24 13H26V14H24Z" fill="#252e39" />
-        <path d="M29 12H32V13H33V14H29ZM28 14H29V15H28ZM3 16H6V17H7V19H1V18H2V17H3Z" fill="#f4a23e" />
-        <path d="M1 16H3V17H1ZM7 16H9V17H7Z" fill="#e99dab" />
-        <path className="duck-eyes-asleep" d="M2 15H4V16H2ZM7 15H9V16H7Z" fill="#252e39" />
-        <path className="duck-eyes-awake" d="M2 14H3V16H2ZM7 14H8V16H7Z" fill="#252e39" />
-      </svg>
-      <span className="duck-heart" />
-    </div>
-  );
-}
-
-const priceFeatures = [
-  [
-    "Project workspaces",
-    "AI conversation through your configured provider",
-    "No trial timer",
-  ],
-  [
-    "Everything in free",
-    "Planned always-on cloud workspace",
-    "Planned scheduled routines",
-    "Planned remote access",
-  ],
-  [
-    "Everything in plus",
-    "Planned larger workloads",
-    "Planned priority capacity",
-    "Planned work license",
-  ],
-];
-
-function PricingShowcase() {
-  const [yearly, setYearly] = useState(false);
-  const pricingSwitchRef = useRef<HTMLDivElement>(null);
-  const pricingPillRef = useRef<HTMLSpanElement>(null);
-  const pricingPillReady = useRef(false);
-  function movePricingPill(animate: boolean) {
-    const bar = pricingSwitchRef.current;
-    const pill = pricingPillRef.current;
-    const selected = bar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if (!pill || !selected) return;
-    if (!animate) pill.style.transition = "none";
-    pill.style.transform = `translateX(${selected.offsetLeft}px)`;
-    pill.style.width = `${selected.offsetWidth}px`;
-    if (!animate) {
-      void pill.offsetWidth;
-      pill.style.transition = "";
-    }
-  }
-  useLayoutEffect(() => {
-    movePricingPill(pricingPillReady.current);
-    pricingPillReady.current = true;
-  }, [yearly]);
-  useEffect(() => {
-    const bar = pricingSwitchRef.current;
-    if (!bar) return;
-    const observer = new ResizeObserver(() => movePricingPill(false));
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, []);
-  const paidTierNote = yearly ? "a month, billed yearly" : "a month, concept price";
-  const tiers = [
-    {
-      name: "free",
-      desc: "Explore Readcode on your own projects.",
-      price: "$0",
-      note: "forever. no card needed.",
-      action: "get started",
-      href: "#demo",
-    },
-    {
-      name: "plus",
-      desc: "A planned home for work that keeps going.",
-      price: yearly ? "$7" : "$10",
-      note: paidTierNote,
-      action: "get started",
-      href: "#faq",
-    },
-    {
-      name: "pro",
-      desc: "Planned capacity for heavier work.",
-      price: yearly ? "$15" : "$20",
-      note: paidTierNote,
-      action: "get started",
-      href: "#faq",
-    },
-  ];
-  return (
-    <section
-      className="pricing-showcase wrap"
-      id="pricing"
-      aria-labelledby="pricing-title"
-    >
-      <div className="pricing-heading">
-        <h2 className="rv" id="pricing-title">
-          start free. grow with
-          <br />
-          your projects.
-        </h2>
-        <div className="pricing-switch" aria-label="Billing example" ref={pricingSwitchRef}>
-          <span className="pricing-switch-pill" aria-hidden="true" ref={pricingPillRef} />
-          <button
-            className={!yearly ? "active" : ""}
-            aria-pressed={!yearly}
-            onClick={() => setYearly(false)}
-          >
-            monthly
-          </button>
-          <button
-            className={yearly ? "active" : ""}
-            aria-pressed={yearly}
-            onClick={() => setYearly(true)}
-          >
-            yearly <span>up to 30% off</span>
-          </button>
-        </div>
-      </div>
-      <div className="pricing-grid">
-        {tiers.map((tier, index) => (
-          <article className="pricing-card rv" key={tier.name}>
-            {index === 0 && <SleepingDuck />}
-            <div className="pricing-card-content">
-              <div className="pricing-plan-title">
-                <span className="pricing-plan-icon">
-                  <Image src={`/pricing/${tier.name}.svg`} alt="" width={19} height={19} />
-                </span>
-                <h3>{tier.name}</h3>
-              </div>
-              <p className="pricing-description">{tier.desc}</p>
-              <div className="pricing-amount">
-                <strong>{tier.price}</strong>
-                <span>{tier.note}</span>
-              </div>
-              <a className="pricing-action" href={tier.href}>
-                {tier.action}
-              </a>
-              <ul>
-                {priceFeatures[index].map((feature) => (
-                  <li key={feature}>
-                    <span>✓</span>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -675,9 +432,6 @@ export default function Landing() {
         <ModelRow />
         <BotJobsShowcase />
         <ManyBotsShowcase />
-
-        <ModelTape />
-        <PricingShowcase />
 
         <GettingStarted />
 

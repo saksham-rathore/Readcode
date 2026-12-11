@@ -14,6 +14,7 @@ import { streamWorkspaceChat, workspaceRequest, type Agent, type AgentEvent, typ
 import ScheduledTasks from "./ScheduledTasks";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
+import SidebarUsage from "./SidebarUsage";
 import ProjectSourcePicker from "./ProjectSourcePicker";
 import ProfileDialog from "./ProfileDialog";
 import ShortcutGuide, { type ProfileAccount, type ShortcutKey } from "./ShortcutGuide";
@@ -162,6 +163,7 @@ export default function Workspace() {
   const [draftAgent, setDraftAgent] = useState("default");
   const [setupPrompt, setSetupPrompt] = useState<"project" | "agent" | null>(null);
   const [modelPickerRequest, setModelPickerRequest] = useState(0);
+  const [providerFilter, setProviderFilter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [showNav, setShowNav] = useState(false);
@@ -273,6 +275,7 @@ export default function Workspace() {
   const prompt = drafts[draftId] ?? "";
   const pushRequested = /^https:\/\/(github\.com|gitlab\.com)\//.test(project?.repository_url ?? "") && /\b(push|publish)\b/i.test(prompt);
   const agentId = thread?.agent_id ?? draftAgent;
+  const selectedAgent = agents?.find(item => item.id === agentId);
   const detailsThread = threads.find(item => item.id === detailsThreadId);
   const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
   const detailsAgent = agents?.find(item => item.id === detailsThread?.agent_id);
@@ -951,7 +954,7 @@ export default function Workspace() {
           </button>}
           {(!thread || (history?.messages.length === 0 && !pending[threadId])) && (
             <div className="workspace-welcome">
-              <h1>What should we build in Readcode?</h1>
+              <h1>What should we build in {project?.name ?? "Readcode"}?</h1>
               <p>{project ? `Working in ${project.name}` : "Start by adding a project"}</p>
               {!project && !loading && <button className="workspace-quiet workspace-add-first" onClick={() => setAdding(true)}>Add a project</button>}
             </div>
@@ -1034,7 +1037,7 @@ export default function Workspace() {
               <div className="workspace-composer-tools">
                 <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a file to attach" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg,.log" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
                 <button className="workspace-icon workspace-attach" type="button" aria-label="Attach a file" title="Attach a file" disabled={loading || creatingThread || Boolean(pending[threadId])} onClick={() => attachmentInput.current?.click()}><PaperclipIcon size={18} weight="bold" /></button>
-                <ModelPicker agents={agents} error={modelError} selectedId={agentId} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
+                <ModelPicker agents={agents} error={modelError} selectedId={agentId} providerFilter={providerFilter} openRequest={modelPickerRequest} locked={creatingThread || savingTask || Boolean(pending[threadId])} onManageAgents={() => setShowProfile(true)} onConnected={() => {
                   void workspaceRequest<Agent[]>("agents").then(setAgents).catch((reason: Error) => setModelError(reason.message));
                 }} onSelect={(id, scope) => {
                   if (scope === "all") {
@@ -1084,7 +1087,7 @@ export default function Workspace() {
             <button type="button" aria-label="Changes" title="Changes" disabled={!thread} onClick={() => selectSurface("D")}><span className="workspace-guide-step-icon"><GitBranchIcon size={20} aria-hidden="true" /></span><strong>Changes</strong></button>
             <button type="button" aria-label="Checkpoints" title="Checkpoints" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); setShowShortcuts(false); }}><span className="workspace-guide-step-icon"><CheckCircleIcon size={20} aria-hidden="true" /></span><strong>Checkpoints</strong></button>
           </div>
-        </div>}>
+        </div>} usage={<SidebarUsage agent={selectedAgent} />}>
           {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (
             <WorkspacePreview key={activeSurface} device={activeSurface === "M"} />
           )}
@@ -1113,10 +1116,12 @@ export default function Workspace() {
           onPointerUp={event => event.currentTarget.releasePointerCapture(event.pointerId)}
           onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setFeatureWidth(width => Math.max(260, Math.min(720, width + (event.key === "ArrowLeft" ? 24 : -24)))); } }}
         />}
-        <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} account={account} onProfileSaved={setAccount} onAgentCreated={agent => {
-          setAgents(current => [...(current ?? []).filter(item => item.id !== agent.id), agent]);
-          if (thread) void updateTask(agent.id, thread.task_status);
-          else setDraftAgent(agent.id);
+        <ProfileDialog open={showProfile} onOpenChange={setShowProfile} portal={shell} account={account} onProfileSaved={setAccount} onAgentCreated={connected => {
+          const ids = new Set(connected.map(agent => agent.id));
+          setAgents(current => [...(current ?? []).filter(item => !ids.has(item.id)), ...connected]);
+          setProviderFilter(connected[0]?.provider ?? null);
+          setShowProfile(false);
+          setModelPickerRequest(value => value + 1);
         }} />
       </div>
       </div>

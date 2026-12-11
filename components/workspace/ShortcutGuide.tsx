@@ -1,6 +1,6 @@
 import { useTransientText } from "./useTransientText";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitBranchIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitBranchIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, WrenchIcon } from "@phosphor-icons/react";
 import gsap from "gsap";
 import Image from "next/image";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -75,11 +75,11 @@ const shortcuts = [
 export type ShortcutKey = (typeof shortcuts)[number]["key"];
 
 const agentProviders = {
-  anthropic: { name: "Anthropic (Claude)", endpoint: "https://api.anthropic.com/v1", protocol: "anthropic", example: "claude-sonnet-5-5" },
-  openai: { name: "OpenAI", endpoint: "https://api.openai.com/v1", protocol: "openai", example: "gpt-4o-mini" },
-  gemini: { name: "Google Gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", protocol: "openai", example: "gemini-3.8-flash" },
-  groq: { name: "Groq", endpoint: "https://api.groq.com/openai/v1", protocol: "openai", example: "openai/gpt-oss-120b" },
-  xai: { name: "xAI (Grok)", endpoint: "https://api.x.ai/v1", protocol: "openai", example: "grok-4.7" },
+  anthropic: { name: "Anthropic (Claude)", docs: "https://platform.claude.com/docs/en/api/http/beta/models/list" },
+  openai: { name: "OpenAI", docs: "https://developers.openai.com/api/reference/resources/models/methods/list" },
+  gemini: { name: "Google Gemini", docs: "https://ai.google.dev/api/models" },
+  groq: { name: "Groq", docs: "https://console.groq.com/docs/models" },
+  xai: { name: "xAI (Grok)", docs: "https://api.x.ai/docs/" },
 } as const;
 type AgentProvider = keyof typeof agentProviders;
 
@@ -89,9 +89,7 @@ function AgentProviderIcon({ provider }: { provider: AgentProvider }) {
   return <span className="workspace-agent-provider-mark" aria-hidden="true">{file ? <Image src={`/landing/providers/${file}`} alt="" width={17} height={17} /> : <CpuIcon size={17} weight="fill" />}</span>;
 }
 
-export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void }) {
-  const [label, setLabel] = useState("");
-  const [model, setModel] = useState<string>(agentProviders.anthropic.example);
+export function OwnAgentSetup({ onCreated }: { onCreated: (agents: Agent[]) => void }) {
   const [provider, setProvider] = useState<AgentProvider>("anthropic");
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
@@ -111,40 +109,38 @@ export function OwnAgentSetup({ onCreated }: { onCreated: (agent: Agent) => void
     setSaving(true);
     setMessage("");
     try {
-      const response = await fetch("/api/workspace/agents", {
+      const response = await fetch("/api/workspace/agents/connect", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: label.trim(), model: model.trim(), base_url: agentProviders[provider].endpoint, api_key: apiKey, protocol: agentProviders[provider].protocol }),
+        body: JSON.stringify({ provider, api_key: apiKey.trim() }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message ?? "Could not save your agent.");
       setApiKey("");
-      setMessage("Agent saved. It is now available in the model picker.");
-      onCreated(data as Agent);
+      setMessage(`${(data as Agent[]).length} models added. Choose one in the model picker.`);
+      onCreated(data as Agent[]);
     } catch (cause) { setMessage((cause as Error).message); }
     finally { setSaving(false); }
   }
 
   return <form className="workspace-profile workspace-agent-setup" onSubmit={save}>
-    <strong>Set up your own agent</strong>
-    <small>Choose your provider and model, then add your API key. We handle the connection settings.</small>
-    <label>Agent name<input required maxLength={80} value={label} placeholder="My agent" onChange={event => setLabel(event.target.value)} /></label>
+    <strong>Connect your model provider</strong>
+    <small>Add your API key to load the models available to your account.</small>
     <div className="workspace-agent-provider">
       <span className="workspace-profile-label" id="workspace-agent-provider-label">Provider</span>
       <details className="workspace-agent-provider-details" ref={providerMenu} onKeyDown={event => { if (event.key === "Escape") { providerMenu.current?.removeAttribute("open"); event.stopPropagation(); } }}>
         <summary className="workspace-agent-provider-trigger" aria-labelledby="workspace-agent-provider-label"><AgentProviderIcon provider={provider} /><span>{agentProviders[provider].name}</span><CaretDownIcon size={15} aria-hidden="true" /></summary>
-        <div className="workspace-agent-provider-popup">{Object.entries(agentProviders).map(([id, item]) => <button type="button" className="workspace-agent-provider-item" aria-pressed={provider === id} key={id} onClick={() => { const selected = id as AgentProvider; setProvider(selected); setModel(agentProviders[selected].example); providerMenu.current?.removeAttribute("open"); }}><AgentProviderIcon provider={id as AgentProvider} /><span>{item.name}</span>{provider === id && <CheckIcon className="workspace-agent-provider-check" size={16} weight="bold" aria-hidden="true" />}</button>)}</div>
+        <div className="workspace-agent-provider-popup">{Object.entries(agentProviders).map(([id, item]) => <button type="button" className="workspace-agent-provider-item" aria-pressed={provider === id} key={id} onClick={() => { setProvider(id as AgentProvider); providerMenu.current?.removeAttribute("open"); }}><AgentProviderIcon provider={id as AgentProvider} /><span>{item.name}</span>{provider === id && <CheckIcon className="workspace-agent-provider-check" size={16} weight="bold" aria-hidden="true" />}</button>)}</div>
       </details>
     </div>
-    <label>Model ID<input required maxLength={120} value={model} placeholder={`For example, ${agentProviders[provider].example}`} onChange={event => setModel(event.target.value)} /></label>
-    {provider === "anthropic" && <div className="workspace-agent-model-choices" role="group" aria-label="Claude models"><button type="button" aria-pressed={model === "claude-sonnet-5-5"} onClick={() => setModel("claude-sonnet-5-5")}>Sonnet 5.5</button><button type="button" aria-pressed={model === "claude-haiku-5-5"} onClick={() => setModel("claude-haiku-5-5")}>Haiku 5.5</button></div>}
     <label>API key<input required type="password" maxLength={2048} autoComplete="off" value={apiKey} onChange={event => setApiKey(event.target.value)} /></label>
     <small>Use a key from the selected provider&apos;s API console. Your key is encrypted when saved and is never shown again.</small>
-    <button className="workspace-profile-save" disabled={saving}>{saving ? "Saving…" : "Save agent"}</button>
+    <small>Models come from the selected provider&apos;s API. <a href={agentProviders[provider].docs} target="_blank" rel="noopener noreferrer">View model documentation</a>.</small>
+    <button className="workspace-profile-save" disabled={saving || !apiKey.trim()}>{saving ? "Loading models…" : "Connect and load models"}</button>
     {message && <small role="status">{message}</small>}
   </form>;
 }
 
-export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenNotch, onOpenRepository, actions, active, hasProject, overview, children }: {
+export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenNotch, onOpenRepository, actions, active, hasProject, overview, usage, children }: {
   open: boolean;
   active: ShortcutKey | null;
   onClose: () => void;
@@ -155,6 +151,7 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
   actions?: ReactNode;
   hasProject: boolean;
   overview?: ReactNode;
+  usage?: ReactNode;
   children: ReactNode;
 }) {
   const title = shortcuts.find(shortcut => shortcut.key === active)?.title ?? "Workspace shortcuts";
@@ -163,10 +160,11 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
   const wasExpanded = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [section, setSection] = useState<"usage" | "tools" | null>(null);
   const [previousPanel, setPreviousPanel] = useState({ open, active });
   if (previousPanel.open !== open || previousPanel.active !== active) {
     setPreviousPanel({ open, active });
-    if (!open) { setExpanded(false); setPinned(false); }
+    if (!open) { setExpanded(false); setPinned(false); setSection(null); }
     else if (active) setExpanded(true);
   }
   useEffect(() => {
@@ -221,12 +219,19 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
       <div className="workspace-shortcuts-toolbar">
         {active
           ? <button type="button" className="workspace-icon workspace-shortcuts-back" aria-label="Back to shortcuts" onClick={onBack}><ArrowLeftIcon size={17} /></button>
-          : <button type="button" className="workspace-shortcuts-expand" aria-label={showExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showExpanded} title={showExpanded ? "Collapse sidebar" : "Expand sidebar"} onClick={() => { setPinned(!showExpanded); setExpanded(!showExpanded); }}>{showExpanded ? <CaretLeftIcon size={16} /> : <CaretRightIcon size={16} />}</button>}
+          : <button type="button" className="workspace-shortcuts-expand" aria-label={showExpanded ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={showExpanded} title={showExpanded ? "Collapse sidebar" : "Expand sidebar"} onClick={() => { setPinned(!showExpanded); setExpanded(!showExpanded); if (showExpanded) setSection(null); }}>{showExpanded ? <CaretLeftIcon size={16} /> : <CaretRightIcon size={16} />}</button>}
       </div>
       <div className="workspace-shortcuts-content">
-        {overview && !active && <div className="workspace-shortcuts-overview">{overview}</div>}
-        <div className="workspace-shortcuts-section-heading"><h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{active ? title : "Tools"}</h2></div>
-        {active ? children : <ul className="workspace-shortcuts-list" role="list">
+        {overview && !active && open && <div className="workspace-shortcuts-overview" data-section={section ?? undefined}>
+          {overview}
+          <div className="workspace-sidebar-options" role="group" aria-label="Sidebar sections">
+            <div className="workspace-guide-steps"><button type="button" aria-expanded={section === "usage"} onClick={() => { setSection(section === "usage" ? null : "usage"); setExpanded(true); setPinned(true); }}><span className="workspace-guide-step-icon"><ChartBarIcon size={20} aria-hidden="true" /></span><strong>Usage</strong><CaretDownIcon size={14} aria-hidden="true" /></button></div>
+            <div className="workspace-sidebar-usage" hidden={section !== "usage"}>{usage}</div>
+            <div className="workspace-guide-steps"><button type="button" aria-expanded={section === "tools"} onClick={() => { setSection(section === "tools" ? null : "tools"); setExpanded(true); setPinned(true); }}><span className="workspace-guide-step-icon"><WrenchIcon size={20} aria-hidden="true" /></span><strong>Tools</strong><CaretDownIcon size={14} aria-hidden="true" /></button></div>
+          </div>
+        </div>}
+        {active && <div className="workspace-shortcuts-section-heading"><h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{title}</h2></div>}
+        {active ? children : section === "tools" && <ul className="workspace-shortcuts-list" role="list" aria-label="Tools">
           {actions && <li>{actions}</li>}
           <li><button type="button" className="workspace-shortcut" aria-label="Repository tools" title="Repository tools" disabled={!hasProject} onClick={onOpenRepository}><GitBranchIcon size={20} aria-hidden="true" /><span>Repository tools</span></button></li>
           {shortcuts.filter(({ key }) => key !== "F" && key !== "D").map(({ key, title, icon: Icon }) => (

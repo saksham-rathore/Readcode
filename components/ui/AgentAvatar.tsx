@@ -1,6 +1,6 @@
 "use client";
 
-export type AgentShape =
+type LegacyAgentShape =
   | "clover"
   | "ghost"
   | "flower"
@@ -9,6 +9,11 @@ export type AgentShape =
   | "orange"
   | "hexagon"
   | "star";
+
+export type AgentShape = LegacyAgentShape
+  | "svg_29" | "svg_20" | "svg_25" | "svg_21" | "svg_13" | "svg_16"
+  | "svg_17" | "svg_23" | "svg_5" | "svg_10" | "svg_22" | "svg_8"
+  | "svg_11" | "svg_9" | "svg_12" | "svg_24" | "svg_15";
 
 type Props = {
   type: AgentShape;
@@ -19,7 +24,7 @@ type Props = {
 };
 
 // Saved avatar IDs stay valid for existing accounts and threads.
-const variants: Record<AgentShape, readonly number[]> = {
+const variants: Record<LegacyAgentShape, readonly number[]> = {
   clover: [29, 17, 11],
   ghost: [20, 25],
   flower: [25, 22, 13],
@@ -58,8 +63,8 @@ export function AgentAvatar({
   state = "default",
 }: Props) {
   const displaySize = typeof size === "number" ? Math.round(size * 1.1) : size;
-  const choices = variants[type];
-  const variant = choices[Math.floor(Math.abs(seed % 1) * choices.length)];
+  const choices = type.startsWith("svg_") ? null : variants[type as LegacyAgentShape];
+  const variant = choices ? choices[Math.floor(Math.abs(seed % 1) * choices.length)] : Number(type.slice(4));
   const eye = eyes[eyeVariant[variant]];
   const hopDuration = 3.5 + (variant % 5) * 0.6 + Math.abs(seed % 1);
   const blinkDuration = 4.2 + (variant % 7) * 0.55 + Math.abs(seed % 1);

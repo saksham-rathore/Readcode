@@ -4,21 +4,25 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowRightIcon, CaretDownIcon, CheckIcon, CpuIcon, CubeIcon, GithubLogoIcon, PlusIcon, RobotIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CaretDownIcon, CheckIcon, CpuIcon, CubeIcon, GithubLogoIcon, PlusIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent } from "./api";
 
 function ProviderIcon({ agent }: { agent: Agent }) {
   if (agent.id === "cursor") return <CubeIcon size={16} weight="fill" />;
   if (agent.id === "copilot") return <GithubLogoIcon size={16} weight="fill" />;
-  if (agent.label === "Groq") return <CpuIcon size={16} weight="fill" />;
-  if (agent.id.startsWith("custom-")) return <RobotIcon size={16} />;
+  if (agent.provider === "groq" || agent.label === "Groq") return <CpuIcon size={16} weight="fill" />;
+  if (agent.id.startsWith("custom-") && !agent.provider) return <span className="workspace-model-monogram" aria-hidden="true">{agent.label.slice(0, 1).toUpperCase()}</span>;
+  if (agent.provider === "anthropic") return <Image src="/landing/providers/claude-color.png" alt="" width={16} height={16} />;
+  if (agent.provider === "gemini") return <Image src="/landing/providers/gemini-color.png" alt="" width={16} height={16} />;
+  if (agent.provider === "xai") return <Image src="/landing/providers/grok.png" alt="" width={16} height={16} />;
   const name = agent.label.toLowerCase();
   const file = name.includes("anthropic") ? "claude-color.png" : name.includes("gemini") ? "gemini-color.png" : name.includes("grok") ? "grok.png" : "openai.png";
   return <Image src={`/landing/providers/${file}`} alt="" width={16} height={16} />;
 }
 
 function providerName(agent: Agent) {
-  return agent.id.startsWith("custom-") ? "My agents" : agent.label === "xAI Grok" ? "Grok" : agent.label;
+  const names: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", gemini: "Google Gemini", groq: "Groq", xai: "Grok" };
+  return agent.provider ? names[agent.provider] ?? agent.label : agent.id.startsWith("custom-") ? "My agents" : agent.label === "xAI Grok" ? "Grok" : agent.label;
 }
 
 function modelName(agent: Agent) {
@@ -28,10 +32,11 @@ function modelName(agent: Agent) {
   return agent.model;
 }
 
-export default function ModelPicker({ agents, error, selectedId, locked, onSelect, onManageAgents, onConnected, openRequest = 0, schedule = false, onUnavailable }: {
+export default function ModelPicker({ agents, error, selectedId, providerFilter, locked, onSelect, onManageAgents, onConnected, openRequest = 0, schedule = false, onUnavailable }: {
   agents: Agent[] | null;
   error: string;
   selectedId: string;
+  providerFilter?: string | null;
   locked: boolean;
   onSelect: (agentId: string, scope: "this" | "all") => void;
   onManageAgents: () => void;
@@ -48,6 +53,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState("");
   const [selectionMessage, setSelectionMessage] = useState("");
+  const [search, setSearch] = useState("");
   const [showCursorForm, setShowCursorForm] = useState(false);
   useEffect(() => {
     if (!openRequest) return;
@@ -60,7 +66,10 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   ];
   const options = [...(agents ?? []), ...placeholders.filter(item => !agents?.some(agent => agent.id === item.id))];
   const selected = options.find(agent => agent.id === selectedId);
-  const modelGroups = Object.values(options.filter(agent => agent.id !== "cursor" && agent.id !== "copilot").reduce<Record<string, Agent[]>>((groups, agent) => {
+  const selectedName = selected ? modelName(selected) : "Models";
+  const activeProvider = schedule ? null : providerFilter ?? selected?.provider;
+  const query = search.trim().toLowerCase();
+  const modelGroups = Object.values(options.filter(agent => agent.id !== "cursor" && agent.id !== "copilot" && (!schedule || agent.available) && (!activeProvider || agent.provider === activeProvider && agent.available) && (!query || `${agent.label} ${agent.model}`.toLowerCase().includes(query))).reduce<Record<string, Agent[]>>((groups, agent) => {
     const provider = providerName(agent);
     (groups[provider] ??= []).push(agent);
     return groups;
@@ -87,6 +96,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
     }
     onSelect(agent.id, scope);
     setSelectionMessage("");
+    setSearch("");
     setOpen(false);
   }
 
@@ -105,12 +115,12 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   }
 
   return <div className={schedule ? "workspace-model-control workspace-schedule-model-control" : "workspace-model-control"} ref={portalContainer}>
-    <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); setSelectionMessage(""); } }}>
-      <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
-        <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} weight="bold" />
+    <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); setSelectionMessage(""); setSearch(""); } }}>
+      <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selectedName}` : "Models"}>
+        <span>{selectedName}</span><CaretDownIcon size={13} weight="bold" />
       </Popover.Trigger>
       <Popover.Portal container={portalContainer}>
-        <Popover.Positioner className="workspace-model-positioner" side="top" align="end" sideOffset={9} collisionPadding={12}>
+        <Popover.Positioner className={schedule ? "workspace-model-positioner workspace-schedule-model-positioner" : "workspace-model-positioner"} side={schedule ? "bottom" : "top"} align={schedule ? "start" : "end"} sideOffset={schedule ? 6 : 9} collisionPadding={12}>
           <Popover.Popup className="workspace-model-popup workspace-model-popup-ref">
             {showCursorForm ? <form className="workspace-cursor-connect" onSubmit={connectCursor}>
               <strong>Connect Cursor</strong>
@@ -122,21 +132,23 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
               {error && <p className="workspace-model-message" role="status">{error}</p>}
               {selectionMessage && <p className="workspace-model-message" role="status">{selectionMessage}</p>}
               {!agents && !error && <p className="workspace-model-message" role="status">Loading models…</p>}
+              <label className="workspace-model-search"><input type="search" aria-label="Search models" placeholder="Search models" value={search} onChange={event => setSearch(event.target.value)} /></label>
               <div className="workspace-model-groups">
                 {modelGroups.map(group => <section className="workspace-provider-group" key={providerName(group[0])}>
                   <h3><span className="workspace-provider-heading-icon" aria-hidden="true"><ProviderIcon agent={group[0]} /></span>{providerName(group[0])}</h3>
                   <ul className="workspace-provider-models">{group.map(agent => <li key={agent.id}>
                     <button type="button" aria-pressed={agent.id === selectedId} disabled={locked} onClick={() => choose(agent)}>
-                      <span className="workspace-model-name"><strong>{modelName(agent)}</strong>{agent.access === "plan_required" && <small>Plus or Pro plan</small>}{agent.access === "setup_required" && <small>Provider setup needed</small>}</span>
+                      <span className="workspace-model-name"><strong>{modelName(agent)}</strong>{agent.id.startsWith("custom-") && agent.label !== agent.model && <small>{agent.model}</small>}{agent.access === "plan_required" && <small>Plus or Pro plan</small>}{agent.access === "setup_required" && <small>Provider setup needed</small>}</span>
                       {agent.id === selectedId && <CheckIcon size={16} weight="bold" className="workspace-model-check" aria-hidden="true" />}
                     </button>
                   </li>)}</ul>
                 </section>)}
-                {connectedServices.map(agent => <section className="workspace-provider-group" key={agent.id}>
+                {modelGroups.length === 0 && <p className="workspace-model-message">{query ? "No matching models." : schedule ? "No API models available. Connect an API key below." : "No models from this provider yet. Connect an API key below."}</p>}
+                {!activeProvider && connectedServices.map(agent => <section className="workspace-provider-group" key={agent.id}>
                   <h3><span className="workspace-provider-heading-icon" aria-hidden="true"><ProviderIcon agent={agent} /></span>{agent.label}</h3>
                   <ul className="workspace-provider-models"><li><button type="button" aria-pressed={agent.id === selectedId} disabled={locked} onClick={() => choose(agent)}><span className="workspace-model-name"><strong>{agent.model}</strong></span>{agent.id === selectedId && <CheckIcon size={16} weight="bold" className="workspace-model-check" aria-hidden="true" />}</button></li></ul>
                 </section>)}
-                {disconnectedServices.length > 0 && <section className="workspace-model-group workspace-services-group">
+                {!activeProvider && disconnectedServices.length > 0 && <section className="workspace-model-group workspace-services-group">
                   <h3>Not connected</h3>
                   <ul className="workspace-model-list">{disconnectedServices.map(agent => <li key={agent.id}><button type="button" disabled={locked} onClick={() => choose(agent)}>
                     <span className="workspace-model-provider-icon" aria-hidden="true"><ProviderIcon agent={agent} /></span>

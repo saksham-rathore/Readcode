@@ -12,7 +12,7 @@ const readRoutes = new RegExp(
   `^(agents|model-preference|usage|activity|git-connections|git-repositories/(?:github|gitlab)|projects|schedules(?:/${uuid}/runs)?|notifications|projects/${uuid}/(?:threads|repository|pull-requests|git-branches)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat|execution|agent-events|git-branches))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(agents|model-preference|connections/cursor|git-connections/(?:github|gitlab)(?:/disconnect)?|project-sources|projects|chat(?:/stream)?|schedules(?:/${uuid}/(?:cancel|pause|resume|run|edit))?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file(?:/delete)?|checkpoints|publish|restore|pull-requests|side-chat|git-stage|git-commit|git-branch|git-branch-delete|git-pull|git-suggest|git-requests)|${executionActionRoute}|${messageEditRoute}|${messageBranchRoute}|${reviewRoute}|${manageRoute})$`,
+  `^(agents(?:/connect)?|model-preference|connections/cursor|git-connections/(?:github|gitlab)(?:/disconnect)?|project-sources|projects|chat(?:/stream)?|schedules(?:/${uuid}/(?:cancel|pause|resume|run|edit))?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file(?:/delete)?|checkpoints|publish|restore|pull-requests|side-chat|git-stage|git-commit|git-branch|git-branch-delete|git-pull|git-suggest|git-requests)|${executionActionRoute}|${messageEditRoute}|${messageBranchRoute}|${reviewRoute}|${manageRoute})$`,
 );
 
 function error(message: string, status: number) {

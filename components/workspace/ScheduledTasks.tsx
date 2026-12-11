@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from "rea
 import { Dialog } from "@base-ui/react/dialog";
 import { PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent, type Project } from "./api";
-import { ScheduleDatePicker, SchedulePicker } from "./SchedulePicker";
+import { ScheduleDatePicker, SchedulePicker, ScheduleTimePicker } from "./SchedulePicker";
 import ModelPicker from "./ModelPicker";
 
 type Schedule = {
@@ -192,7 +192,7 @@ export default function ScheduledTasks({ projects, agents, selectedProject, sele
             <ModelPicker agents={agents} error="" selectedId={agentId} locked={busy} schedule onUnavailable={setError} onSelect={id => { setError(""); setAgentId(id); }} onManageAgents={() => { changeOpen(false); onManageAgents(); }} onConnected={onRefreshAgents} />
         </div>
         <div className="workspace-schedule-grid"><ScheduleDatePicker value={date} disabled={busy} onChange={setDate} />
-          <div className="workspace-schedule-time"><span>Execution time</span><details><summary aria-label="Choose execution time">{time || "Choose time"}</summary><div className="workspace-schedule-time-columns">{[24, 60].map((count, column) => <div key={count} role="group" aria-label={column ? "Minutes" : "Hours"}>{Array.from({ length: count }, (_, value) => { const part = String(value).padStart(2, "0"); const selected = time.split(":"); return <button key={part} type="button" aria-pressed={selected[column] === part} disabled={busy} onClick={event => { const next = column ? `${selected[0] || "00"}:${part}` : `${part}:${selected[1] || "00"}`; setTime(next); event.currentTarget.scrollIntoView({ block: "nearest", behavior: "smooth" }); }}>{part}</button>; })}</div>)}</div></details></div></div>
+          <ScheduleTimePicker value={time} disabled={busy} onChange={setTime} /></div>
         <div className="workspace-schedule-grid"><SchedulePicker label="Timezone" value={zone} disabled={busy} onChange={setZone} placeholder="Choose timezone" options={[...new Set([zone, "UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London"])].map(value => ({ value, label: value }))} /><SchedulePicker label="Repeat" value={repeat} disabled={busy} onChange={setRepeat} placeholder="Choose repeat" options={[{ value: "once", label: "One time" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} /></div>
         <SchedulePicker label="Repository" value={projectId} disabled={busy} onChange={setProjectId} placeholder="Choose repository" options={projects.map(project => ({ value: project.id, label: project.name }))} />
         <button className="workspace-schedule-submit" type="submit" disabled={busy || !text.trim()}>{busy ? "Saving…" : editingId ? "Save scheduled task" : "Schedule task"}</button>

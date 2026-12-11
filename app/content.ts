@@ -4,7 +4,6 @@ export const brand = { name: "readcode", tagline: "an AI coding workspace for yo
 export const nav = [
   { label: "features", href: "#features" },
   { label: "walkthrough", href: "#demo" },
-  { label: "pricing", href: "#pricing" },
   { label: "FAQs", href: "#faq" },
 ];
 
@@ -44,7 +43,7 @@ export const plans = [
 ];
 
 export const faq = [
-  { q: "is readcode really free?", a: "The current prototype is free to explore. Paid Plus and Pro plans shown above are design concepts, not available subscriptions." },
+  { q: "is readcode really free?", a: "The current prototype is free to explore. Paid subscriptions are not available." },
   { q: "what is readcode?", a: "Readcode brings model conversations, Git worktrees, file edits and code review into one project workspace." },
   { q: "which AI does it use?", a: "Choose an available model per thread. Your server can configure OpenAI, Anthropic, Gemini, Groq, xAI or a custom endpoint." },
   { q: "can it work on my repository?", a: "Yes. Import a folder or clone a supported public Git repository, then open a worktree for the task." },
@@ -62,7 +61,6 @@ export const footer = {
     { title: "product", links: [
       { label: "workspace demo", href: "#demo" },
       { label: "features", href: "#features" },
-      { label: "pricing", href: "#pricing" },
     ] },
     { title: "learn", links: [
       { label: "get started", href: "#getting-started" },

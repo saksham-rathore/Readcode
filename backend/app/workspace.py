@@ -20,6 +20,7 @@ from .auth import ACCOUNT_OWNER_PREFIX, ActiveSession, Database
 from .config import get_settings
 from .model_providers import complete, model_catalog
 from .custom_agents import cipher, public_id, require_agent
+from .provider_discovery import PROVIDERS, Provider, discover_models
 from .git_connections import HOSTS, api_repository_path, connected_token, provider_for_url, provider_request
 from .git_requests import create_request, update_request, merge_request
 from .plan_access import has_server_model_access
@@ -211,7 +212,13 @@ async def control_execution(thread: ThreadAccess, execution_id: UUID,
     row.updated_at = now_utc()
     await db.commit()
     return execution_view(row)
-THREAD_AVATARS = ("clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star")
+LEGACY_THREAD_AVATARS = ("clover", "ghost", "flower", "mech", "square", "orange", "hexagon", "star")
+# Adjacent SVGs have different artwork and fill colors, including at the wraparound.
+THREAD_AVATARS = ("svg_29", "svg_20", "svg_25", "svg_21", "svg_13", "svg_16",
+                  "svg_17", "svg_23", "svg_5", "svg_10", "svg_22", "svg_8",
+                  "svg_11", "svg_9", "svg_12", "svg_24", "svg_15")
+LEGACY_AVATAR_ART = dict(zip(LEGACY_THREAD_AVATARS, ("svg_29", "svg_20", "svg_25", "svg_23",
+                                                       "svg_21", "svg_5", "svg_15", "svg_24")))
 
 
 class Approval(BaseModel):
@@ -397,7 +404,7 @@ def describe_thread(thread: Conversation, task: ConversationTask | None, preview
     return ThreadRead(
         id=thread.id, project_id=thread.project_id, title=thread.title, updated_at=thread.updated_at,
         agent_id=task.agent_id if task else "default", task_status=task.status if task else "open",
-        avatar=task.avatar if task and task.avatar in THREAD_AVATARS else THREAD_AVATARS[UUID(thread.id).int % len(THREAD_AVATARS)],
+        avatar=task.avatar if task and task.avatar in (*LEGACY_THREAD_AVATARS, *THREAD_AVATARS) else LEGACY_THREAD_AVATARS[UUID(thread.id).int % len(LEGACY_THREAD_AVATARS)],
         preview=" ".join(preview.split()), preview_role=preview_role,
     )
 
@@ -410,16 +417,22 @@ async def list_agents(owner: Owner, db: Database):
             id=agent_id, label=model.label, model=model.model,
             available=model.available and included_access,
             access="setup_required" if not model.available else "included" if included_access else "plan_required",
+            provider="openai" if agent_id == "default" else agent_id.split("-", 1)[0] if agent_id.split("-", 1)[0] in PROVIDERS else None,
         )
         for agent_id, model in model_catalog(get_settings()).items()
     ]
     custom = await db.scalars(select(CustomAgent).where(CustomAgent.owner_id == owner).order_by(CustomAgent.label))
-    agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True, access="personal") for agent in custom)
+    agents.extend(WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True,
+                                     access="personal", provider=provider_for_endpoint(agent.base_url)) for agent in custom)
     connections = await db.scalars(select(ProviderConnection).where(ProviderConnection.owner_id == owner))
     for connection in connections:
         if connection.provider in {"cursor", "copilot"}:
             agents.append(WorkspaceModelRead(id=connection.provider, label="Cursor" if connection.provider == "cursor" else "GitHub Copilot", model="Cursor" if connection.provider == "cursor" else "Copilot", available=True))
     return agents
+
+
+def provider_for_endpoint(base_url: str) -> str | None:
+    return next((provider for provider, (_, endpoint, _) in PROVIDERS.items() if base_url.rstrip("/") == endpoint), None)
 
 
 class CursorConnectionInput(BaseModel):
@@ -533,6 +546,39 @@ class CustomAgentInput(BaseModel):
     protocol: Literal["openai", "anthropic"] = "openai"
 
 
+class ProviderKeyInput(BaseModel):
+    provider: Provider
+    api_key: str = Field(min_length=1, max_length=2048)
+
+
+@router.post("/agents/connect", response_model=list[WorkspaceModelRead])
+async def connect_model_provider(payload: ProviderKeyInput, owner: Owner, db: Database, request: Request):
+    key = payload.api_key.strip()
+    if not key:
+        raise HTTPException(422, "Enter a provider API key.")
+    models = await discover_models(request.app.state.http, payload.provider, key)
+    _, base_url, protocol = PROVIDERS[payload.provider]
+    encrypted_key = cipher(get_settings()).encrypt(key.encode()).decode()
+    existing = await db.scalars(select(CustomAgent).where(
+        CustomAgent.owner_id == owner, CustomAgent.base_url == base_url))
+    by_model = {agent.model: agent for agent in existing}
+    connected = []
+    for model_id, display_name in models:
+        agent = by_model.get(model_id)
+        if agent is None:
+            agent = CustomAgent(owner_id=owner, label=display_name, model=model_id,
+                                base_url=base_url, protocol=protocol, encrypted_api_key=encrypted_key)
+            db.add(agent)
+            by_model[model_id] = agent
+        else:
+            agent.encrypted_api_key = encrypted_key
+        connected.append(agent)
+    await db.flush()
+    await db.commit()
+    return [WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model,
+                               available=True, access="personal", provider=payload.provider) for agent in connected]
+
+
 @router.post("/agents", response_model=WorkspaceModelRead, status_code=201)
 async def create_custom_agent(payload: CustomAgentInput, owner: Owner, db: Database):
     from pydantic import HttpUrl, TypeAdapter
@@ -547,7 +593,8 @@ async def create_custom_agent(payload: CustomAgentInput, owner: Owner, db: Datab
                         encrypted_api_key=cipher(get_settings()).encrypt(payload.api_key.encode()).decode())
     db.add(agent)
     await db.commit()
-    return WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True)
+    return WorkspaceModelRead(id=public_id(agent), label=agent.label, model=agent.model, available=True,
+                              provider=provider_for_endpoint(agent.base_url))
 
 
 @router.get("/usage", response_model=UsageSummary)
@@ -631,7 +678,8 @@ async def create_thread(payload: ThreadCreate, project: ProjectAccess, owner: Ow
     ).order_by(desc(Conversation.created_at), desc(Conversation.id)).limit(1))
     last = previous.first()
     previous_avatar = describe_thread(*last).avatar if last else None
-    avatar = THREAD_AVATARS[(THREAD_AVATARS.index(previous_avatar) + 1) % len(THREAD_AVATARS)] if previous_avatar else THREAD_AVATARS[0]
+    previous_art = LEGACY_AVATAR_ART.get(previous_avatar, previous_avatar)
+    avatar = THREAD_AVATARS[(THREAD_AVATARS.index(previous_art) + 1) % len(THREAD_AVATARS)] if previous_art in THREAD_AVATARS else THREAD_AVATARS[0]
     thread = Conversation(project_id=project.id, owner_id=owner, title=payload.title.strip())
     db.add(thread)
     await db.flush()

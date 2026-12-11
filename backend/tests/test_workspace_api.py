@@ -91,6 +91,22 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
             await self.request("GET", path, status=404)
         self.assertEqual(await self.request("GET", "/v1/projects"), [])
 
+    async def test_new_threads_cycle_through_distinct_saved_bot_art(self):
+        from app.workspace import THREAD_AVATARS
+
+        prefix = "/v1/workspace/"
+        agent = await self.request("POST", prefix + "agents", {
+            "label": "Audit", "model": "test", "base_url": "https://example.com/v1", "api_key": "dummy-test-only"
+        }, 201)
+        project = await self.request("POST", prefix + "project-sources", {"source": "new", "name": "Audit"}, 201)
+        path = prefix + "projects/" + project["id"] + "/threads"
+        created = [await self.request("POST", path, {"title": f"Thread {index}", "agent_id": agent["id"]}, 201)
+                   for index in range(len(THREAD_AVATARS) + 1)]
+
+        self.assertEqual([thread["avatar"] for thread in created], [*THREAD_AVATARS, THREAD_AVATARS[0]])
+        self.assertEqual(len({thread["avatar"] for thread in created[:-1]}), len(THREAD_AVATARS))
+        self.assertEqual((await self.request("GET", prefix + "threads/" + created[0]["id"]))["avatar"], THREAD_AVATARS[0])
+
     async def test_git_connection_is_encrypted_and_owned_by_account(self):
         def git_host(request):
             if request.url.path == "/user":
@@ -114,6 +130,43 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
             self.client.headers["Authorization"] = "Bearer " + other["token"]
             self.assertEqual(await self.request("GET", prefix + "git-connections"), [])
             await self.request("GET", prefix + "git-repositories/github", status=409)
+        finally:
+            app.state.http = previous_http
+            await host_client.aclose()
+
+    async def test_provider_key_adds_discovered_models_to_picker(self):
+        from sqlalchemy import select
+        from app.custom_agents import require_agent
+        from app.models import CustomAgent
+
+        def provider(request):
+            self.assertEqual(request.headers["x-api-key"], "personal-key")
+            return httpx.Response(200, json={"data": [
+                {"id": "claude-sonnet-real", "display_name": "Claude Sonnet"},
+                {"id": "claude-haiku-real", "display_name": "Claude Haiku"},
+            ], "has_more": False})
+
+        host_client = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+        previous_http = getattr(app.state, "http", None)
+        app.state.http = host_client
+        try:
+            payload = {"provider": "anthropic", "api_key": "personal-key"}
+            connected = await self.request("POST", "/v1/workspace/agents/connect", payload)
+            self.assertEqual([agent["model"] for agent in connected], ["claude-sonnet-real", "claude-haiku-real"])
+            self.assertTrue(all(agent["provider"] == "anthropic" for agent in connected))
+            self.assertTrue(all(agent["access"] == "personal" for agent in connected))
+            self.assertEqual([agent["id"] for agent in connected], [agent["id"] for agent in await self.request("POST", "/v1/workspace/agents/connect", payload)])
+            listed = await self.request("GET", "/v1/workspace/agents")
+            self.assertTrue(all(any(item["id"] == agent["id"] for item in listed) for agent in connected))
+            async with self.sessions() as session:
+                rows = (await session.scalars(select(CustomAgent).where(CustomAgent.model == "claude-haiku-real"))).all()
+                self.assertEqual(len(rows), 1)
+                self.assertNotIn("personal-key", rows[0].encrypted_api_key)
+                model = await require_agent(session, rows[0].owner_id, self.settings, connected[1]["id"])
+                self.assertEqual((model.model, model.key.get_secret_value()), ("claude-haiku-real", "personal-key"))
+            other = await self.request("POST", "/v1/auth/sign-up", {"email": "other@example.com", "password": "AuditPassword123"}, 201)
+            self.client.headers["Authorization"] = "Bearer " + other["token"]
+            self.assertFalse(any(agent["id"] == connected[0]["id"] for agent in await self.request("GET", "/v1/workspace/agents")))
         finally:
             app.state.http = previous_http
             await host_client.aclose()

@@ -1,6 +1,6 @@
 export type Project = { id: string; name: string; repository_url: string | null };
 export type TaskStatus = "open" | "in_progress" | "done";
-export type Agent = { id: string; label: string; model: string; available: boolean; access?: "included" | "plan_required" | "setup_required" | "personal" };
+export type Agent = { id: string; label: string; model: string; available: boolean; access?: "included" | "plan_required" | "setup_required" | "personal"; provider?: string | null };
 export type Thread = { id: string; project_id: string; title: string; agent_id: string; avatar: import("@/components/ui/AgentAvatar").AgentShape; preview: string; preview_role: string | null; task_status: TaskStatus; updated_at: string };
 export type Message = { id: string; role: string; content: string; created_at: string };
 export type History = Thread & { messages: Message[] };
