@@ -1,6 +1,7 @@
 import { useTransientText } from "./useTransientText";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { workspaceRequest } from "./api";
+import SelectMenu from "./SelectMenu";
 
 type ReviewFile = { path: string; patch: string; deleted: boolean };
 type Comment = { id: number; author: string; body: string; path: string | null; line: number | null };
@@ -29,7 +30,12 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
   const [pending, setPending] = useState<string | null>("Loading review…");
   const [error, setError] = useTransientText();
   const [notice, setNotice] = useTransientText();
+  const changedFileLabelId = useId();
   const selected = review?.files.find(file => file.path === selection) ?? review?.files.find(file => !file.deleted) ?? review?.files[0];
+  const fileOptions = useMemo(
+    () => (review?.files ?? []).map(file => ({ value: file.path, label: `${file.path}${file.deleted ? " (deleted)" : ""}` })),
+    [review?.files],
+  );
 
   async function refresh() {
     setReview(await workspaceRequest<Review>(path));
@@ -102,15 +108,21 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
     {(pending || notice) && <p role="status">{pending || notice}</p>}
     {review && <>
       <small className="workspace-muted">Published commit <code>{review.head.slice(0, 12)}</code></small>
-      <label>Changed file
-        <select value={selected?.path ?? ""} disabled={Boolean(pending) || !selected} onChange={event => {
-          setSelection(event.target.value);
-          setProposal(null);
-        }}>
-          {!selected && <option value="">No changed files</option>}
-          {review.files.map(file => <option key={file.path} value={file.path}>{file.path}{file.deleted ? " (deleted)" : ""}</option>)}
-        </select>
-      </label>
+      <div className="workspace-select-field">
+        <span id={changedFileLabelId}>Changed file</span>
+        <SelectMenu
+          ariaLabelledBy={changedFileLabelId}
+          menuLabel="Changed files"
+          value={selected?.path ?? ""}
+          placeholder="No changed files"
+          options={fileOptions}
+          disabled={Boolean(pending) || !selected}
+          onChange={value => {
+            setSelection(value);
+            setProposal(null);
+          }}
+        />
+      </div>
       {selected && <details open>
         <summary>Published diff</summary>
         <pre className="workspace-diff">{selected.patch || "The Git host did not provide a text patch for this file."}</pre>
