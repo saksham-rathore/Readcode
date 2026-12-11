@@ -10,7 +10,7 @@ import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
 import { ResponseProgress } from "./ResponseProgress";
 import { StreamingMessageContent } from "./StreamingMessageContent";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
-import { streamWorkspaceChat, workspaceRequest, type Agent, type AgentExecution, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
+import { streamWorkspaceChat, workspaceRequest, type Agent, type AgentEvent, type AgentEventBatch, type AgentExecution, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import ScheduledTasks from "./ScheduledTasks";
 import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
 import ModelPicker from "./ModelPicker";
@@ -150,6 +150,7 @@ export default function Workspace() {
   const [branchingMessageId, setBranchingMessageId] = useState("");
   const [remoteRuns, setRemoteRuns] = useState<string[]>([]);
   const [executions, setExecutions] = useState<Record<string, AgentExecution | null>>({});
+  const [agentEvents, setAgentEvents] = useState<Record<string, AgentEvent[]>>({});
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useTransientText();
   const [listening, setListening] = useState(false);
@@ -217,6 +218,12 @@ export default function Workspace() {
           const previous = previousExecutionState.current[threadId];
           previousExecutionState.current[threadId] = result?.state ?? "COMPLETED";
           setExecutions(items => ({ ...items, [threadId]: result }));
+          const activity = await workspaceRequest<AgentEventBatch>(`threads/${threadId}/agent-events`, undefined, controller.signal);
+          if (!controller.signal.aborted) setAgentEvents(items => {
+            const live = items[threadId] ?? [];
+            const known = new Set(activity.events.map(event => event.id));
+            return { ...items, [threadId]: [...activity.events, ...live.filter(event => !event.id || !known.has(event.id))].slice(-200) };
+          });
           if (previous === "RUNNING" && !result) {
             void workspaceRequest<History>(`threads/${threadId}`).then(history => {
               if (!controller.signal.aborted) setHistories(items => ({ ...items, [threadId]: history }));
@@ -237,6 +244,19 @@ export default function Workspace() {
       setExecutions(items => ({ ...items, [threadId]: result }));
     } catch (problem) { setChatErrors(items => ({ ...items, [threadId]: (problem as Error).message })); }
   }
+  function recordAgentEvent(id: string, event: AgentEvent) {
+    setAgentEvents(items => ({ ...items, [id]: event.id && items[id]?.some(existing => existing.id === event.id)
+      ? items[id] : [...(items[id] ?? []), event].slice(-200) }));
+  }
+  function stopAgent(id: string) {
+    const execution = executions[id];
+    if (execution?.state === "RUNNING") {
+      void workspaceRequest<AgentExecution>(`threads/${id}/execution/${execution.id}/cancel`, {})
+        .then(result => setExecutions(items => ({ ...items, [id]: result })))
+        .catch(error => setChatErrors(items => ({ ...items, [id]: (error as Error).message })));
+    }
+    chatControllers.current[id]?.abort();
+  }
   useEffect(() => {
     if (!history) return;
     const loaded: Record<string, number> = {};
@@ -251,7 +271,7 @@ export default function Workspace() {
   }, [history]);
   const draftId = threadId || `new:${projectId}`;
   const prompt = drafts[draftId] ?? "";
-  const pushRequested = Boolean(project?.repository_url?.startsWith("https://github.com/")) && /\b(push|publish)\b/i.test(prompt);
+  const pushRequested = /^https:\/\/(github\.com|gitlab\.com)\//.test(project?.repository_url ?? "") && /\b(push|publish)\b/i.test(prompt);
   const agentId = thread?.agent_id ?? draftAgent;
   const detailsThread = threads.find(item => item.id === detailsThreadId);
   const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
@@ -376,19 +396,75 @@ export default function Workspace() {
   async function saveEditedMessage(message: Message) {
     const content = editedMessage.trim();
     if (!content || savingMessage || pending[threadId]) return;
+    if (!modelAvailable) { setEditError("Select a configured model before rerunning this message."); return; }
     setSavingMessage(true);
     setEditError("");
     try {
-      const updated = await workspaceRequest<Message>(`threads/${threadId}/messages/${message.id}/edit`, { content });
-      setHistories(items => {
-        const current = items[threadId];
-        return current ? { ...items, [threadId]: { ...current, messages: current.messages.map(item => item.id === updated.id ? updated : item) } } : items;
-      });
+      const messages = history?.messages ?? [];
+      const messageIndex = messages.findIndex(item => item.id === message.id);
+      if (messageIndex < 0) throw new Error("This message is no longer in the thread. Refresh and try again.");
+      const previousResponse = messages.slice(0, messageIndex).reverse().find(item => item.role === "assistant");
+      let branch: History;
+      if (previousResponse) {
+        branch = await workspaceRequest<History>(`threads/${threadId}/messages/${previousResponse.id}/branch`, {});
+      } else {
+        const created = await workspaceRequest<Thread>(`projects/${projectId}/threads`, {
+          title: Array.from(content.replace(/\s+/g, " ")).slice(0, 80).join(""),
+          agent_id: thread?.agent_id ?? agentId,
+        });
+        branch = { ...created, messages: [] };
+      }
+      setThreads(items => [branch, ...items.filter(item => item.id !== branch.id)]);
+      setHistories(items => ({ ...items, [branch.id]: branch }));
+      createdThreadId.current = branch.id;
+      setThreadId(branch.id);
+      setShowNav(false);
       setEditingMessageId("");
+      void rerunEditedPrompt(branch.id, content, branch.messages.length);
     } catch (error) {
       setEditError((error as Error).message);
     } finally {
       setSavingMessage(false);
+    }
+  }
+
+  async function rerunEditedPrompt(id: string, content: string, priorMessageCount: number) {
+    const startedAt = Date.now();
+    const controller = new AbortController();
+    chatControllers.current[id] = controller;
+    setPending(items => ({ ...items, [id]: true }));
+    setSendingPrompt(items => ({ ...items, [id]: content }));
+    setSendingAt(items => ({ ...items, [id]: new Date(startedAt).toISOString() }));
+    setStreamingReplies(items => ({ ...items, [id]: "" }));
+    setAgentEvents(items => ({ ...items, [id]: [] }));
+    setChatErrors(items => ({ ...items, [id]: "" }));
+    try {
+      await streamWorkspaceChat({ conversation_id: id, prompt: content }, chunk => {
+        setStreamingReplies(items => ({ ...items, [id]: (items[id] ?? "") + chunk }));
+      }, controller.signal, result => setExecutions(items => ({ ...items, [id]: result })),
+      event => recordAgentEvent(id, event), executionId => setExecutions(items => ({ ...items, [id]: { id: executionId, state: "RUNNING", reset_at: null, snoozed: false, reason: "running" } })));
+      window.dispatchEvent(new Event("readcode:usage-updated"));
+      setRepoRefresh(value => value + 1);
+      const result = await workspaceRequest<History>(`threads/${id}`);
+      if (result.messages.length <= priorMessageCount) setDrafts(items => ({ ...items, [id]: content }));
+      const lastReply = result.messages.length > priorMessageCount
+        ? [...result.messages].reverse().find(item => item.role === "assistant") : undefined;
+      if (lastReply) {
+        const duration = Date.now() - startedAt;
+        setWorkDurations(items => ({ ...items, [lastReply.id]: duration }));
+        try { localStorage.setItem(`readcode.workDuration.${lastReply.id}`, String(duration)); } catch { /* Storage is optional. */ }
+      }
+      setHistories(items => ({ ...items, [id]: result }));
+    } catch (error) {
+      setDrafts(items => ({ ...items, [id]: content }));
+      if ((error as Error).name !== "AbortError") setChatErrors(items => ({ ...items, [id]: (error as Error).message }));
+    } finally {
+      delete chatControllers.current[id];
+      setPending(items => ({ ...items, [id]: false }));
+      setSendingPrompt(items => ({ ...items, [id]: "" }));
+      setSendingAt(items => ({ ...items, [id]: "" }));
+      setStreamingReplies(items => ({ ...items, [id]: "" }));
+      setRemoteRuns(items => items.filter(item => item !== id));
     }
   }
 
@@ -708,10 +784,12 @@ export default function Workspace() {
       const controller = new AbortController();
       chatControllers.current[activeId] = controller;
       setStreamingReplies(items => ({ ...items, [activeId]: "" }));
+      setAgentEvents(items => ({ ...items, [activeId]: [] }));
       const encoded = await Promise.all(attached.map(item => encodeAttachment(item.file)));
       await streamWorkspaceChat({ conversation_id: activeId, prompt: text, attachments: encoded, ...(pushToken && { github_token: pushToken }) }, chunk => {
         setStreamingReplies(items => ({ ...items, [activeId]: (items[activeId] ?? "") + chunk }));
-      }, controller.signal, result => setExecutions(items => ({ ...items, [activeId]: result })));
+      }, controller.signal, result => setExecutions(items => ({ ...items, [activeId]: result })),
+      event => recordAgentEvent(activeId, event), executionId => setExecutions(items => ({ ...items, [activeId]: { id: executionId, state: "RUNNING", reset_at: null, snoozed: false, reason: "running" } })));
       setRemoteRuns(items => items.filter(item => item !== activeId));
       window.dispatchEvent(new Event("readcode:usage-updated"));
       setRepoRefresh(value => value + 1);
@@ -866,12 +944,12 @@ export default function Workspace() {
 
       <div className="workspace-layout" style={{ "--workspace-feature-width": `${featureWidth}px` } as CSSProperties}>
         {notice && <p className="workspace-alert workspace-notice" role="alert">{notice}</p>}
-        <section className="workspace-chat" aria-label="Coding chat" data-empty={!thread || history?.messages.length === 0}>
+        <section className="workspace-chat" aria-label="Coding chat" data-empty={!thread || (history?.messages.length === 0 && !pending[threadId])}>
           {account && <button type="button" className="workspace-identity-pill" aria-label="Open Readcode sidebar" onClick={() => { setShowShortcuts(true); setActiveSurface(null); }}>
             <span className="workspace-identity-pill-avatar"><AgentAvatar type={userAvatar} size={30} /></span>
             <span>Readcode</span>
           </button>}
-          {(!thread || history?.messages.length === 0) && (
+          {(!thread || (history?.messages.length === 0 && !pending[threadId])) && (
             <div className="workspace-welcome">
               <h1>What should we build in Readcode?</h1>
               <p>{project ? `Working in ${project.name}` : "Start by adding a project"}</p>
@@ -897,7 +975,7 @@ export default function Workspace() {
                   </div>
                 </div>
               ) : <div className="workspace-assistant-message" key={message.id}>
-                {workDurations[message.id] > 0 && <ResponseProgress active={false} writing={false} elapsedMs={workDurations[message.id]} />}
+                {(workDurations[message.id] > 0 || (history?.messages.at(-1)?.id === message.id && Boolean(agentEvents[threadId]?.length))) && <ResponseProgress active={false} elapsedMs={workDurations[message.id] || (agentEvents[threadId]?.length ? Math.max(0, new Date(agentEvents[threadId].at(-1)?.created_at ?? 0).getTime() - new Date(agentEvents[threadId][0]?.created_at ?? 0).getTime()) : 0)} events={history?.messages.at(-1)?.id === message.id ? agentEvents[threadId] : []} />}
                 <article id={`message-${message.id}`} className="workspace-message" data-role="assistant" aria-label="Readcode response"><MessageContent content={message.content} /></article>
                 <div className="workspace-assistant-meta">
                   <button type="button" aria-label={copiedMessageId === message.id ? "Copied response" : "Copy response"} title={copiedMessageId === message.id ? "Copied" : "Copy response"} onClick={() => void copyMessage(message)}>{copiedMessageId === message.id ? <CheckIcon size={14} /> : <CopyIcon size={14} />}</button>
@@ -907,7 +985,7 @@ export default function Workspace() {
                 </div>
               </div>)}
             {pending[threadId] && sendingPrompt[threadId] && <><article className="workspace-message workspace-message-pending" data-role="user" aria-label="Your message"><div className="workspace-message-text">{sendingPrompt[threadId]}</div></article><div className="workspace-user-meta"><time dateTime={sendingAt[threadId]}>{messageTime(sendingAt[threadId])}</time></div></>}
-            {(pending[threadId] || remoteRuns.includes(threadId)) && <ResponseProgress active writing={Boolean(streamingReply)} elapsedMs={sendingAt[threadId] ? workingNow - new Date(sendingAt[threadId]).getTime() : 0} content={streamingReply} />}
+            {(pending[threadId] || remoteRuns.includes(threadId)) && <ResponseProgress active elapsedMs={sendingAt[threadId] ? workingNow - new Date(sendingAt[threadId]).getTime() : 0} events={agentEvents[threadId]} />}
             {streamingReply && <article className="workspace-message workspace-message-streaming" data-role="assistant" aria-label="Streaming response" aria-live="off"><StreamingMessageContent content={streamingReply} /><span className="workspace-stream-caret" aria-hidden="true" /></article>}
           </div>
           {editingMessage && <aside ref={editPanel} className="workspace-message-edit-panel" role="dialog" aria-label="Edit message" aria-modal="false" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setEditingMessageId(""); } }}>
@@ -915,13 +993,13 @@ export default function Workspace() {
               <div className="workspace-message-edit-heading"><span><PencilSimpleIcon size={15} aria-hidden="true" /> Edit message</span><small>Esc to cancel</small></div>
               <textarea aria-label="Edit your message" autoFocus maxLength={12000} value={editedMessage} onChange={event => setEditedMessage(event.target.value)} />
               {editError && <small className="workspace-message-edit-error" role="alert">{editError}</small>}
-              <div className="workspace-message-edit-footer"><button type="button" onClick={() => setEditingMessageId("")}>Cancel</button><button type="submit" disabled={!editedMessage.trim() || savingMessage || Boolean(pending[threadId])}>{!savingMessage && <CheckIcon size={15} aria-hidden="true" />}{savingMessage ? "Saving…" : "Save changes"}</button></div>
+              <div className="workspace-message-edit-footer"><button type="button" onClick={() => setEditingMessageId("")}>Cancel</button><button type="submit" disabled={!editedMessage.trim() || savingMessage || Boolean(pending[threadId])}>{!savingMessage && <CheckIcon size={15} aria-hidden="true" />}{savingMessage ? "Saving…" : "Save & rerun"}</button></div>
             </form>
           </aside>}
           <form className="workspace-composer" onSubmit={send}>
             {execution && execution.state !== "RUNNING" && !execution.snoozed && <div className="workspace-usage-banner" role="status">
-              <strong>Usage limit reached</strong>
-              <span>{execution.state === "RESUME_SCHEDULED" && execution.reset_at ? `Resumes ${new Date(execution.reset_at).toLocaleString()}` : "Resume manually when your provider is available"}</span>
+              <strong>{execution.reason === "usage_limit" ? "Usage limit reached" : "Agent paused"}</strong>
+              <span>{execution.state === "RESUME_SCHEDULED" && execution.reset_at ? `Resumes ${new Date(execution.reset_at).toLocaleString()}` : execution.reason === "usage_limit" ? "Resume when your provider is available" : "Resume this task when you are ready"}</span>
               <div><button type="button" onClick={() => void controlExecution(execution.state === "RESUME_SCHEDULED" ? "cancel" : "resume")}>{execution.state === "RESUME_SCHEDULED" ? "Cancel auto-resume" : "Resume now"}</button>
                 {execution.state === "RESUME_SCHEDULED" && execution.reset_at && <button type="button" onClick={() => void controlExecution("snooze")}>Snooze until reset</button>}</div>
             </div>}
@@ -949,9 +1027,9 @@ export default function Workspace() {
                 const value = event.target.value;
                 setDrafts(items => ({ ...items, [draftId]: value }));
               }} />
-              {pushRequested && <label className="workspace-push-token-field">GitHub token for this push
+              {pushRequested && <label className="workspace-push-token-field">Git host token for this push (optional when connected)
                 <input type="password" autoComplete="off" maxLength={255} value={githubPushToken} disabled={Boolean(pending[threadId])} onChange={event => setGithubPushToken(event.target.value)} placeholder="Repository write token" />
-                <small>Used for this turn only. Never sent to the model.</small>
+                <small>Used for this turn only. A connected account is used when this is empty.</small>
               </label>}
               <div className="workspace-composer-tools">
                 <input ref={attachmentInput} type="file" className="workspace-attachment-input" aria-label="Choose a file to attach" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.csv,.xml,.svg,.log" onChange={event => { void attachLocalFile(event.target.files?.[0]); event.target.value = ""; }} />
@@ -971,7 +1049,7 @@ export default function Workspace() {
                 }} />
                 {listening && <span className="workspace-listening" role="status">Listening…</span>}
                 <button className="workspace-microphone" type="button" aria-label={listening ? "Stop voice input" : "Start voice input"} aria-pressed={listening} title={listening ? "Stop listening" : "Speak your message"} disabled={!project || creatingThread || Boolean(pending[threadId])} onClick={toggleMicrophone}>{listening ? <StopIcon size={15} weight="fill" /> : <MicrophoneIcon size={17} weight="bold" />}</button>
-                <button className="workspace-send" type={threadPending ? "button" : "submit"} aria-label={threadPending ? "Stop agent thinking" : "Send message"} title={threadPending ? "Stop agent thinking" : "Send message"} disabled={!threadPending && !canSend} onClick={threadPending ? () => chatControllers.current[threadId]?.abort() : undefined}>
+                <button className="workspace-send" type={threadPending ? "button" : "submit"} aria-label={threadPending ? "Stop agent" : "Send message"} title={threadPending ? "Stop agent" : "Send message"} disabled={!threadPending && !canSend} onClick={threadPending ? () => stopAgent(threadId) : undefined}>
                   <span className="t-icon-swap" data-state={threadPending ? "b" : "a"} aria-hidden="true"><span className="t-icon" data-icon="a"><ArrowUpIcon size={17} weight="bold" /></span><span className="t-icon" data-icon="b"><StopIcon size={16} weight="fill" /></span></span>
                 </button>
               </div>

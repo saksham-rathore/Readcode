@@ -4,14 +4,15 @@ import { appOrigin, noStore, sessionAuthorization } from "@/lib/account-server";
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const reviewRoute = `threads/${uuid}/pull-requests/[1-9][0-9]{0,9}/review`;
 const checksRoute = `projects/${uuid}/pull-requests/[1-9][0-9]{0,9}/checks`;
+const manageRoute = `projects/${uuid}/pull-requests/[1-9][0-9]{0,9}/(?:manage|merge)`;
 const messageEditRoute = `threads/${uuid}/messages/${uuid}/edit`;
 const messageBranchRoute = `threads/${uuid}/messages/${uuid}/branch`;
 const executionActionRoute = `threads/${uuid}/execution/${uuid}/(?:cancel|snooze|resume)`;
 const readRoutes = new RegExp(
-  `^(agents|model-preference|usage|activity|projects|schedules(?:/${uuid}/runs)?|notifications|projects/${uuid}/(?:threads|repository|pull-requests)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat|execution))?|${reviewRoute}|${checksRoute})$`,
+  `^(agents|model-preference|usage|activity|git-connections|git-repositories/(?:github|gitlab)|projects|schedules(?:/${uuid}/runs)?|notifications|projects/${uuid}/(?:threads|repository|pull-requests|git-branches)|threads/${uuid}(?:/(?:worktree|files|file|diff|checkpoints|pull-requests|side-chat|execution|agent-events|git-branches))?|${reviewRoute}|${checksRoute})$`,
 );
 const writeRoutes = new RegExp(
-  `^(agents|model-preference|connections/cursor|project-sources|projects|chat(?:/stream)?|schedules(?:/${uuid}/(?:cancel|pause|resume|run|edit))?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file|checkpoints|publish|restore|pull-requests|side-chat)|${executionActionRoute}|${messageEditRoute}|${messageBranchRoute}|${reviewRoute})$`,
+  `^(agents|model-preference|connections/cursor|git-connections/(?:github|gitlab)(?:/disconnect)?|project-sources|projects|chat(?:/stream)?|schedules(?:/${uuid}/(?:cancel|pause|resume|run|edit))?|activity/${uuid}/decision|projects/${uuid}/(?:threads|repository|clone|actions|action-suggestions)|threads/${uuid}/(?:agent|task|worktree|file(?:/delete)?|checkpoints|publish|restore|pull-requests|side-chat|git-stage|git-commit|git-branch|git-branch-delete|git-pull|git-suggest|git-requests)|${executionActionRoute}|${messageEditRoute}|${messageBranchRoute}|${reviewRoute}|${manageRoute})$`,
 );
 
 function error(message: string, status: number) {

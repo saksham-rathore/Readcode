@@ -9,10 +9,12 @@ import SelectMenu from "./SelectMenu";
 
 type Worktree = { imported: boolean; ready: boolean; branch: string | null };
 type FileContent = { path: string; content: string };
-type Changes = { status: string; diff: string };
+type Changes = { status: string; diff: string; staged_diff?: string; unstaged_diff?: string; entries?: { status: string; path: string; previous: string | null }[] };
 type Checkpoint = { id: string; title: string };
-export type RepositoryTab = "files" | "changes" | "checkpoints";
-const repositoryTabs: readonly RepositoryTab[] = ["files", "changes", "checkpoints"];
+type Branches = { current: string; local: string[] };
+type Connection = { provider: string; account: string };
+export type RepositoryTab = "files" | "changes" | "checkpoints" | "branches";
+const repositoryTabs: readonly RepositoryTab[] = ["files", "changes", "checkpoints", "branches"];
 
 async function fetchReadyWorktreeData(thread: string, signal?: AbortSignal) {
   const [filesResult, diffResult, checkpointsResult] = await Promise.allSettled([
@@ -50,6 +52,13 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [target, setTarget] = useState("");
   const [githubToken, setGithubToken] = useState("");
+  const [gitToken, setGitToken] = useState("");
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [branches, setBranches] = useState<Branches>();
+  const [remoteBranches, setRemoteBranches] = useState<string[]>([]);
+  const [branchName, setBranchName] = useState("");
+  const [branchSource, setBranchSource] = useState("");
+  const [commitTitle, setCommitTitle] = useState("");
   const [published, setPublished] = useState<{ branch: string; url: string }>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useTransientText();
@@ -68,6 +77,28 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
   const thread = `threads/${threadId}`;
   const repository = `projects/${project.id}/repository`;
   const statusPath = threadId ? `${thread}/worktree` : repository;
+  const provider = project.repository_url?.startsWith("https://github.com/") ? "github" : project.repository_url?.startsWith("https://gitlab.com/") ? "gitlab" : null;
+  const connected = connections.some(item => item.provider === provider);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void workspaceRequest<Connection[]>("git-connections", undefined, controller.signal)
+      .then(items => { if (!controller.signal.aborted) setConnections(items); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [provider]);
+
+  useEffect(() => {
+    if (!worktree?.ready || tab !== "branches") return;
+    const controller = new AbortController();
+    void workspaceRequest<Branches>(`${thread}/git-branches`, undefined, controller.signal)
+      .then(item => { if (!controller.signal.aborted) setBranches(item); })
+      .catch(reason => { if (!controller.signal.aborted) setNotice((reason as Error).message); });
+    if (provider) void workspaceRequest<string[]>(`projects/${project.id}/git-branches`, undefined, controller.signal)
+      .then(items => { if (!controller.signal.aborted) { setRemoteBranches(items); setBranchSource(current => current || items[0] || ""); } })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [worktree?.ready, tab, thread, provider, project.id]);
 
   function moveTabPill(animate: boolean) {
     const bar = tabsRef.current;
@@ -128,7 +159,7 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
   }, [project.repository_url, statusPath, statusAttempt, thread, refreshKey]);
 
   useEffect(() => {
-    if (!worktree?.ready || tab === "files") return;
+    if (!worktree?.ready || (tab !== "changes" && tab !== "checkpoints")) return;
     const controller = new AbortController();
     const load = tab === "changes"
       ? workspaceRequest<Changes>(`${thread}/diff`, undefined, controller.signal).then(data => {
@@ -213,6 +244,23 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
     });
   }
 
+  function deleteFile() {
+    if (!file || original === null || !window.confirm(`Delete ${file.path}?`)) return;
+    const path = file.path;
+    void run(async () => {
+      await workspaceRequest(`${thread}/file/delete`, { path, expected: original, approved: true });
+      setFile(undefined);
+      setOriginal(null);
+      const [nextFiles, nextDiff] = await Promise.all([
+        workspaceRequest<string[]>(`${thread}/files`),
+        workspaceRequest<Changes>(`${thread}/diff`),
+      ]);
+      setFiles(nextFiles);
+      setDiff(nextDiff);
+      setNotice("File deleted.");
+    });
+  }
+
   function saveCheckpoint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -222,6 +270,68 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
       setCheckpoints(await workspaceRequest<Checkpoint[]>(`${thread}/checkpoints`, { title, approved: true }));
       form.reset();
       setNotice("Changes committed to this thread’s branch.");
+    });
+  }
+
+  function stage(path: string, staged: boolean) {
+    void run(async () => {
+      setDiff(await workspaceRequest<Changes>(`${thread}/git-stage`, { path, staged, approved: true }));
+    });
+  }
+
+  function commitStaged(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!commitTitle.trim()) return;
+    void run(async () => {
+      setCheckpoints(await workspaceRequest<Checkpoint[]>(`${thread}/git-commit`, { title: commitTitle.trim(), approved: true }));
+      setDiff(await workspaceRequest<Changes>(`${thread}/diff`));
+      setCommitTitle("");
+      setNotice("Staged changes committed.");
+    });
+  }
+
+  function suggestCommit() {
+    void run(async () => {
+      const result = await workspaceRequest<{ text: string }>(`${thread}/git-suggest`, { kind: "commit" });
+      setCommitTitle(result.text.split("\n")[0].slice(0, 120));
+    });
+  }
+
+  function changeBranch(name: string, source?: string) {
+    void run(async () => {
+      const result = await workspaceRequest<Branches>(`${thread}/git-branch`, { name, source, approved: true });
+      setBranches(result);
+      setWorktree(current => current ? { ...current, branch: result.current } : current);
+      setDiff(await workspaceRequest<Changes>(`${thread}/diff`));
+    });
+  }
+
+  function pull() {
+    if (!branchSource) return;
+    void run(async () => {
+      setWorktree(await workspaceRequest<Worktree>(`${thread}/git-pull`, { source: branchSource, approved: true }));
+      setDiff(await workspaceRequest<Changes>(`${thread}/diff`));
+      setNotice(`Pulled ${branchSource}.`);
+    });
+  }
+
+  function deleteBranch(branch: string) {
+    if (!window.confirm(`Delete local branch ${branch}?`)) return;
+    void run(async () => {
+      setBranches(await workspaceRequest<Branches>(`${thread}/git-branch-delete`, {
+        name: branch.slice(`readcode/${threadId}-`.length), approved: true,
+      }));
+    });
+  }
+
+  function connectGit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!provider || !gitToken.trim()) return;
+    void run(async () => {
+      const connection = await workspaceRequest<Connection>(`git-connections/${provider}`, { token: gitToken.trim() });
+      setConnections(items => [...items.filter(item => item.provider !== provider), connection]);
+      setGitToken("");
+      setNotice(`${provider === "github" ? "GitHub" : "GitLab"} connected.`);
     });
   }
 
@@ -238,12 +348,12 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
 
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!githubToken) return;
+    if (!githubToken && !connected) return;
     void run(async () => {
-      const result = await workspaceRequest<{ branch: string; url: string }>(`${thread}/publish`, { approved: true, github_token: githubToken });
+      const result = await workspaceRequest<{ branch: string; url: string }>(`${thread}/publish`, { approved: true, ...(githubToken && { github_token: githubToken }) });
       setGithubToken("");
       setPublished(result);
-      setNotice(`Published ${result.branch} to GitHub.`);
+      setNotice(`Published ${result.branch}.`);
     });
   }
 
@@ -259,6 +369,11 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
         <button className="workspace-action" disabled={busy}>{busy ? "Connecting…" : "Connect repository"}</button>
       </form>}
       {project.repository_url && !worktree?.ready && <p className="workspace-muted workspace-repo-url">{project.repository_url}</p>}
+      {provider && !connected && <form className="workspace-repo-section" onSubmit={connectGit}>
+        <h3>Connect {provider === "github" ? "GitHub" : "GitLab"}</h3>
+        <input aria-label="Git account token" type="password" autoComplete="off" value={gitToken} onChange={event => setGitToken(event.target.value)} placeholder="Repository access token" minLength={12} maxLength={2048} required />
+        <button className="workspace-quiet" disabled={busy || gitToken.trim().length < 12}>Connect account</button>
+      </form>}
       {!worktree && (notice
         ? <button className="workspace-quiet" onClick={() => { setNotice(""); setStatusAttempt(attempt => attempt + 1); }}>Retry connection</button>
         : <p className="workspace-muted" role="status">Checking repository…</p>)}
@@ -290,23 +405,37 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
                 <label>{file.path}<textarea className="workspace-editor" value={file.content} rows={12} maxLength={262144} disabled={busy} onChange={event => setFile({ ...file, content: event.target.value })} /></label>
                 <div className="workspace-inline">
                   <button className="workspace-action" disabled={busy || file.content === original}>Save file</button>
+                  {original !== null && <button type="button" className="workspace-quiet" disabled={busy} onClick={deleteFile}>Delete file</button>}
                   <button type="button" className="workspace-quiet" disabled={busy || file.content.length > 10000} onClick={() => onAttach(file)}>Add to draft</button>
                 </div>
               </form>}
             </div>}
             {tab === "changes" && <div className="workspace-stack workspace-repo-changes">
               <button className="workspace-quiet" disabled={busy} onClick={() => setDiffAttempt(attempt => attempt + 1)}>Refresh changes</button>
-              {diff && (diff.status
-                ? <ul className="workspace-repo-changed-files">{diff.status.split("\n").filter(Boolean).map((line, index) => {
-                  const match = line.match(/^(.{2})\s(.+)$/);
-                  const code = match?.[1].trim() ?? "";
+              {diff && (diff.entries?.length || diff.status
+                ? <ul className="workspace-repo-changed-files">{(diff.entries ?? diff.status.split("\n").filter(Boolean).map(line => ({ status: line.slice(0, 2), path: line.slice(3), previous: null }))).map((entry, index) => {
+                  const code = entry.status.trim();
                   const label = code === "??" ? "New" : code.includes("D") ? "Deleted" : code.includes("R") ? "Renamed" : "Changed";
-                  return <li key={`${line}:${index}`}><span>{label}</span><code>{match?.[2] ?? line}</code></li>;
+                  const isStaged = entry.status[0] !== " " && entry.status[0] !== "?";
+                  return <li key={`${entry.path}:${index}`}><span>{label}</span><code>{entry.previous ? `${entry.previous} → ` : ""}{entry.path}</code>
+                    <button type="button" className="workspace-quiet" disabled={busy} onClick={() => stage(entry.path, !isStaged)}>{isStaged ? "Unstage" : "Stage"}</button>
+                    {isStaged && entry.status[1] !== " " && <button type="button" className="workspace-quiet" disabled={busy} onClick={() => stage(entry.path, true)}>Stage latest</button>}</li>;
                 })}</ul>
                 : !diff.diff && <p className="workspace-muted">No changes yet.</p>)}
-              {diff?.diff && <pre className="workspace-diff">{diff.diff}</pre>}
+              {diff?.staged_diff && <details open><summary>Staged diff</summary><pre className="workspace-diff">{diff.staged_diff}</pre></details>}
+              {diff?.unstaged_diff && <details><summary>Unstaged diff</summary><pre className="workspace-diff">{diff.unstaged_diff}</pre></details>}
+              {diff?.diff && !diff.staged_diff && !diff.unstaged_diff && <pre className="workspace-diff">{diff.diff}</pre>}
             </div>}
             {tab === "checkpoints" && <div className="workspace-checkpoints">
+              <section className="workspace-repo-section">
+                <h3>Commit staged changes</h3>
+                <form className="workspace-stack" onSubmit={commitStaged}>
+                  <input aria-label="Staged commit message" placeholder="Commit message" value={commitTitle} maxLength={120}
+                    onChange={event => setCommitTitle(event.target.value)} />
+                  <div className="workspace-inline"><button type="button" className="workspace-quiet" disabled={busy} onClick={suggestCommit}>Suggest message</button>
+                    <button className="workspace-action" disabled={busy || !commitTitle.trim()}>Commit staged</button></div>
+                </form>
+              </section>
               <section className="workspace-repo-section">
                 <h3>Create checkpoint</h3>
                 <form className="workspace-inline" onSubmit={saveCheckpoint}>
@@ -327,13 +456,32 @@ export default function RepositoryPanel({ project, threadId, refreshKey, onConne
                 />
                 <button className="workspace-quiet" disabled={busy || !target} onClick={restore}>Restore checkpoint</button>
               </section>
-              {project.repository_url?.startsWith("https://github.com/") && <form className="workspace-repo-section" onSubmit={publish}>
-                <h3>Publish to GitHub</h3>
-                <input aria-label="GitHub token" type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="Repository write token" minLength={10} maxLength={255} required />
-                <small>The token is used for this push only and is not saved.</small>
-                <button className="workspace-action" disabled={busy || !githubToken}>{busy ? "Publishing…" : "Push checkpoint"}</button>
+              {provider && <form className="workspace-repo-section" onSubmit={publish}>
+                <h3>Push to {provider === "github" ? "GitHub" : "GitLab"}</h3>
+                {!connected && <input aria-label="Git host token for this push" type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="Repository write token" minLength={10} maxLength={512} />}
+                <button className="workspace-action" disabled={busy || (!connected && !githubToken)}>{busy ? "Pushing…" : "Push branch"}</button>
               </form>}
-              {published && <a href={published.url} target="_blank" rel="noopener noreferrer">View {published.branch} on GitHub</a>}
+              {published && <a href={published.url} target="_blank" rel="noopener noreferrer">View {published.branch}</a>}
+            </div>}
+            {tab === "branches" && <div className="workspace-stack">
+              <p className="workspace-muted">Current branch: <code>{branches?.current ?? worktree.branch}</code></p>
+              {branches?.local.map(branch => <div className="workspace-inline" key={branch}>
+                <button type="button" className="workspace-quiet" disabled={busy || branch === branches.current}
+                  onClick={() => changeBranch(branch === `readcode/${threadId}` ? "__thread__" : branch.slice(`readcode/${threadId}-`.length))}>{branch}</button>
+                {branch !== `readcode/${threadId}` && branch !== branches.current && <button type="button" className="workspace-quiet"
+                  disabled={busy} onClick={() => deleteBranch(branch)}>Delete</button>}
+              </div>)}
+              {remoteBranches.length > 0 && <>
+                <SelectMenu ariaLabel="Remote branch" menuLabel="Remote branches" value={branchSource} placeholder="Choose remote branch"
+                  options={remoteBranches.map(branch => ({ value: branch, label: branch }))} disabled={busy} onChange={setBranchSource} />
+                <form className="workspace-inline" onSubmit={event => { event.preventDefault(); if (branchName.trim()) changeBranch(branchName.trim(), branchSource); }}>
+                  <input aria-label="New branch name" placeholder="New thread branch" maxLength={64} value={branchName}
+                    onChange={event => setBranchName(event.target.value)} />
+                  <button className="workspace-quiet" disabled={busy || !branchName.trim() || !branchSource}>Create branch</button>
+                </form>
+                <button className="workspace-quiet" type="button" disabled={busy || !branchSource} onClick={pull}>Pull updates (fast forward)</button>
+              </>}
+              {!remoteBranches.length && provider && <p className="workspace-muted">Connect your Git account to browse remote branches.</p>}
             </div>}
           </div>
         </div>

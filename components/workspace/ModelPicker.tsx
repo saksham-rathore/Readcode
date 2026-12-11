@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowRightIcon, CaretDownIcon, CheckIcon, CubeIcon, GithubLogoIcon, PlusIcon, RobotIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CaretDownIcon, CheckIcon, CpuIcon, CubeIcon, GithubLogoIcon, PlusIcon, RobotIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Agent } from "./api";
 
 function ProviderIcon({ agent }: { agent: Agent }) {
   if (agent.id === "cursor") return <CubeIcon size={16} weight="fill" />;
   if (agent.id === "copilot") return <GithubLogoIcon size={16} weight="fill" />;
+  if (agent.label === "Groq") return <CpuIcon size={16} weight="fill" />;
   if (agent.id.startsWith("custom-")) return <RobotIcon size={16} />;
   const name = agent.label.toLowerCase();
   const file = name.includes("anthropic") ? "claude-color.png" : name.includes("gemini") ? "gemini-color.png" : name.includes("grok") ? "grok.png" : "openai.png";
@@ -46,6 +47,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   const [cursorKey, setCursorKey] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState("");
+  const [selectionMessage, setSelectionMessage] = useState("");
   const [showCursorForm, setShowCursorForm] = useState(false);
   useEffect(() => {
     if (!openRequest) return;
@@ -58,7 +60,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   ];
   const options = [...(agents ?? []), ...placeholders.filter(item => !agents?.some(agent => agent.id === item.id))];
   const selected = options.find(agent => agent.id === selectedId);
-  const modelGroups = Object.values(options.filter(agent => agent.id !== "cursor" && agent.id !== "copilot" && agent.label !== "Groq").reduce<Record<string, Agent[]>>((groups, agent) => {
+  const modelGroups = Object.values(options.filter(agent => agent.id !== "cursor" && agent.id !== "copilot").reduce<Record<string, Agent[]>>((groups, agent) => {
     const provider = providerName(agent);
     (groups[provider] ??= []).push(agent);
     return groups;
@@ -67,6 +69,12 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   const disconnectedServices = options.filter(agent => (agent.id === "cursor" || agent.id === "copilot") && !agent.available);
 
   function choose(agent: Agent) {
+    if (agent.access === "plan_required") {
+      const message = "This model is included with an active Plus or Pro plan. You can add your own API key below.";
+      setSelectionMessage(message);
+      onUnavailable?.(message);
+      return;
+    }
     if (schedule && (!agent.available || agent.id === "cursor" || agent.id === "copilot")) {
       onUnavailable?.(agent.available ? "Scheduled tasks currently require an API model." : `${agent.label} is unavailable. Connect it in Agent setup before scheduling.`);
       return;
@@ -74,10 +82,11 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
     if (!agent.available) {
       if (agent.id === "cursor") { setShowCursorForm(true); setConnectError(""); }
       else if (agent.id === "copilot") router.push("/api/account/oauth/github?mode=connect");
-      else { setOpen(false); onManageAgents(); }
+      else { setSelectionMessage(""); setOpen(false); onManageAgents(); }
       return;
     }
     onSelect(agent.id, scope);
+    setSelectionMessage("");
     setOpen(false);
   }
 
@@ -96,7 +105,7 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
   }
 
   return <div className={schedule ? "workspace-model-control workspace-schedule-model-control" : "workspace-model-control"} ref={portalContainer}>
-    <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); } }}>
+    <Popover.Root open={open} onOpenChange={value => { setOpen(value); if (!value) { setShowCursorForm(false); setConnectError(""); setSelectionMessage(""); } }}>
       <Popover.Trigger className="workspace-model-trigger" type="button" aria-label={selected ? `Models, current model ${selected.model}` : "Models"}>
         <span>{selected?.model ?? "Models"}</span><CaretDownIcon size={13} weight="bold" />
       </Popover.Trigger>
@@ -111,13 +120,14 @@ export default function ModelPicker({ agents, error, selectedId, locked, onSelec
               <div><button type="button" onClick={() => setShowCursorForm(false)}>Back</button><button type="submit" disabled={connecting || cursorKey.trim().length < 12}>{connecting ? "Connecting…" : "Connect"}</button></div>
             </form> : <>
               {error && <p className="workspace-model-message" role="status">{error}</p>}
+              {selectionMessage && <p className="workspace-model-message" role="status">{selectionMessage}</p>}
               {!agents && !error && <p className="workspace-model-message" role="status">Loading models…</p>}
               <div className="workspace-model-groups">
                 {modelGroups.map(group => <section className="workspace-provider-group" key={providerName(group[0])}>
                   <h3><span className="workspace-provider-heading-icon" aria-hidden="true"><ProviderIcon agent={group[0]} /></span>{providerName(group[0])}</h3>
                   <ul className="workspace-provider-models">{group.map(agent => <li key={agent.id}>
                     <button type="button" aria-pressed={agent.id === selectedId} disabled={locked} onClick={() => choose(agent)}>
-                      <span className="workspace-model-name"><strong>{modelName(agent)}</strong></span>
+                      <span className="workspace-model-name"><strong>{modelName(agent)}</strong>{agent.access === "plan_required" && <small>Plus or Pro plan</small>}{agent.access === "setup_required" && <small>Provider setup needed</small>}</span>
                       {agent.id === selectedId && <CheckIcon size={16} weight="bold" className="workspace-model-check" aria-hidden="true" />}
                     </button>
                   </li>)}</ul>

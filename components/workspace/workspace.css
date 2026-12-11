@@ -683,8 +683,9 @@
 .workspace-notice { position: absolute; z-index: 3; top: 12px; left: 24px; max-width: calc(100% - 48px); }
 .workspace-repo-notice { margin: 8px 0; background: var(--workspace-hover); color: var(--workspace-ink); }
 .workspace-branch { display: block; overflow: hidden; margin-bottom: 10px; color: var(--workspace-muted); text-overflow: ellipsis; white-space: nowrap; }
-.workspace-repo-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
-.workspace-repo-tabs button { min-height: 30px; padding: 4px 7px; border: 0; border-radius: 6px; background: transparent; color: var(--workspace-muted); text-transform: capitalize; }
+.workspace-repo-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.workspace-repo-tabs-pill { display: none; }
+.workspace-repo-tabs button { min-width: 0; min-height: 30px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; color: var(--workspace-muted); font-size: 11px; white-space: nowrap; text-transform: capitalize; }
 .workspace-repo-tabs button:hover, .workspace-repo-tabs button[aria-pressed="true"] { background: var(--workspace-hover); color: var(--workspace-ink); }
 .workspace-editor, .workspace-diff, .workspace-code { font: 450 12px/1.5 var(--font-geist-mono), monospace; }
 .workspace-editor { resize: vertical; }
@@ -1272,6 +1273,11 @@
 .workspace-progress[open] .workspace-progress-chevron { transform: rotate(180deg); }
 .workspace-progress:not([open]) > .workspace-progress-body { display: none; }
 .workspace-progress-body { padding: 10px 0 6px; }
+.workspace-progress-body pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; border-radius: 8px; background: var(--workspace-surface, #f5f5f5); color: var(--workspace-text); }
+.workspace-progress-body details { margin-top: 6px; }
+.workspace-progress-body details summary { cursor: pointer; }
+.workspace-progress-body .workspace-progress-steps ol { margin: 6px 0 0; padding-left: 20px; }
+.workspace-progress-body .workspace-progress-steps ol li { display: list-item; margin: 3px 0; }
 .workspace-progress-step { min-height: 30px; font: 450 13px/1.5 var(--font-geist), sans-serif; }
 .workspace-progress-steps { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font: 450 12px/1.4 var(--font-geist), sans-serif; }
 .workspace-progress-steps li { display: flex; align-items: center; gap: 9px; }

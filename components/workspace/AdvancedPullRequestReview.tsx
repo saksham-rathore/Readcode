@@ -27,6 +27,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [comment, setComment] = useState("");
   const [token, setToken] = useState("");
+  const [connected, setConnected] = useState(false);
   const [pending, setPending] = useState<string | null>("Loading review…");
   const [error, setError] = useTransientText();
   const [notice, setNotice] = useTransientText();
@@ -49,6 +50,14 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
       .finally(() => { if (!controller.signal.aborted) setPending(null); });
     return () => controller.abort();
   }, [path]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void workspaceRequest<{ provider: string }[]>("git-connections", undefined, controller.signal)
+      .then(items => { if (!controller.signal.aborted) setConnected(items.some(item => item.provider === (github ? "github" : "gitlab"))); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [github]);
 
   async function run(label: string, operation: () => Promise<void>) {
     setPending(label);
@@ -83,7 +92,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
 
   async function postComment() {
     if (!review) return;
-    await workspaceRequest(path, { action: "comment", head: review.head, token: token.trim(), body: comment.trim() });
+    await workspaceRequest(path, { action: "comment", head: review.head, ...(token.trim() && { token: token.trim() }), body: comment.trim() });
     setComment("");
     setNotice("Review comment published.");
     await refresh();
@@ -91,7 +100,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
 
   async function retryCI(runId: number) {
     if (!review) return;
-    await workspaceRequest(path, { action: "retry", head: review.head, token: token.trim(), run_id: runId });
+    await workspaceRequest(path, { action: "retry", head: review.head, ...(token.trim() && { token: token.trim() }), run_id: runId });
     setNotice("CI retry requested. Refresh to see its latest status.");
     await refresh();
   }
@@ -148,9 +157,9 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
           {review.changes.whitespace && <pre className="workspace-diff">{review.changes.whitespace}</pre>}
         </>}
       </details>
-      <label>{github ? "GitHub" : "GitLab"} access token for posting or retrying CI
+      {!connected && <label>{github ? "GitHub" : "GitLab"} access token for posting or retrying CI
         <input type="password" autoComplete="off" value={token} onChange={event => setToken(event.target.value)} maxLength={512} disabled={Boolean(pending)} />
-      </label>
+      </label>}
       <details open>
         <summary>Review comments</summary>
         {review.comments === null ? <p>Comments are temporarily unavailable.</p> : review.comments.length === 0 ? <p>No review comments yet.</p> :
@@ -163,7 +172,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
           <label>Review comment draft
             <textarea value={comment} onChange={event => setComment(event.target.value)} disabled={Boolean(pending)} maxLength={4000} rows={3} />
           </label>
-          <button className="workspace-quiet" disabled={Boolean(pending) || !comment.trim() || !token.trim()}>Post review comment</button>
+          <button className="workspace-quiet" disabled={Boolean(pending) || !comment.trim() || (!connected && !token.trim())}>Post review comment</button>
         </form>
       </details>
       <details open>
@@ -172,7 +181,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
           review.checks.map((check, index) => <div className="workspace-pull" key={`${index}:${check.id}`}>
             <strong>{check.name}</strong>
             <small>{check.status.replaceAll("_", " ")}</small>
-            {check.retryable && <button type="button" className="workspace-quiet" disabled={Boolean(pending) || !token.trim()}
+            {check.retryable && <button type="button" className="workspace-quiet" disabled={Boolean(pending) || (!connected && !token.trim())}
               onClick={() => void run("Requesting CI retry…", () => retryCI(check.id))}>Retry CI</button>}
           </div>)}
       </details>

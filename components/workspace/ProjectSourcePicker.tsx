@@ -4,13 +4,16 @@ import { useTransientText } from "./useTransientText";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftIcon, FolderPlusIcon, FolderSimpleIcon, LinkSimpleIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, FolderPlusIcon, FolderSimpleIcon, GitBranchIcon, GithubLogoIcon, LinkSimpleIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { workspaceRequest, type Project } from "./api";
+import GitProviderSource from "./GitProviderSource";
 
 const sources = [
   { id: "new", label: "New project", detail: "Start a new Git repository from a name", icon: FolderPlusIcon },
   { id: "local", label: "Local folder", detail: "Import files from a folder on this device", icon: FolderSimpleIcon },
   { id: "git", label: "Git URL", detail: "Clone a public repository over HTTPS", icon: LinkSimpleIcon },
+  { id: "github", label: "GitHub", detail: "Browse connected repositories, including private projects", icon: GithubLogoIcon },
+  { id: "gitlab", label: "GitLab", detail: "Browse connected repositories, including private projects", icon: GitBranchIcon },
 ] as const;
 
 type Source = typeof sources[number];
@@ -148,6 +151,8 @@ export default function ProjectSourcePicker({ open, onOpenChange, disabled, port
                   {!matches.length && <li className="workspace-muted">No matching sources.</li>}
                 </ul>
               </>
+            ) : source.id === "github" || source.id === "gitlab" ? (
+              <GitProviderSource provider={source.id} onCreated={onCreated} onClose={() => changeOpen(false)} />
             ) : (
               <form className="workspace-stack workspace-source-form" onSubmit={submit}>
                 <label>Project name<input ref={nameInput} value={name} maxLength={120} required disabled={busy} onChange={event => setName(event.target.value)} /></label>
