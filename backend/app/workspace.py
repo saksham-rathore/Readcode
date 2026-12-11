@@ -1055,15 +1055,15 @@ async def clone_project(_: Approval, project: ProjectAccess, db: Database):
     return await run_in_threadpool(call_repository, repository.status)
 
 
-@router.get("/threads/{thread_id}/worktree")
-async def worktree_status(repo: RepoAccess):
+@router.get("/threads/{thread_id}/project-files")
+async def project_files_status(repo: RepoAccess):
     return await run_in_threadpool(call_repository, repo.status)
 
 
-@router.post("/threads/{thread_id}/worktree")
-async def open_worktree(_: Approval, repo: RepoAccess, db: Database):
+@router.post("/threads/{thread_id}/project-files")
+async def open_files(_: Approval, repo: RepoAccess, db: Database):
     await db.commit()
-    await run_in_threadpool(call_repository, repo.open_worktree)
+    await run_in_threadpool(call_repository, repo.open_files)
     return await run_in_threadpool(call_repository, repo.status)
 
 
@@ -1135,7 +1135,7 @@ async def suggest_git_text(payload: GitSuggest, thread: ThreadAccess, owner: Own
             raise HTTPException(409, "Make a change before generating a commit message.")
         instruction = "Write one concise Git commit subject (under 100 characters). Output only the subject."
     else:
-        context = await run_in_threadpool(call_repository, run_git, repo.worktree(), "log", "-n", "12", "--format=%s%n%b")
+        context = await run_in_threadpool(call_repository, run_git, repo.files_dir(), "log", "-n", "12", "--format=%s%n%b")
         if not context.strip():
             raise HTTPException(409, "Commit changes before generating a pull request description.")
         instruction = "Write a concise pull request title and description from these commits. First line: title. Then a blank line and a summary."

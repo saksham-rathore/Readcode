@@ -1,6 +1,7 @@
 import asyncio
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 import httpx
@@ -222,23 +223,25 @@ class ReviewRepository(Repository):
     def prepare(self) -> Path:
         with self.lock():
             if self.ready:
-                return self.worktree()
-            if not self.imported:
-                run_git(self.root, "init", "--bare", "--template=", str(self.base))
-            run_git(self.base, "fetch", "--no-tags", "--depth=1", "--", self.host.remote, self.host.ref, timeout=20,
-                    authorization=self.host.token.get_secret_value() if self.host.token else None,
-                    authorization_username="oauth2" if not self.host.github else "x-access-token")
-            if run_git(self.base, "rev-parse", "--verify", "FETCH_HEAD").strip() != self.head:
-                raise HTTPException(409, "The pull request changed during checkout. Refresh the review.")
+                return self.files_dir()
             self.tree.parent.mkdir(parents=True, exist_ok=True)
-            run_git(self.base, "worktree", "add", "--detach", str(self.tree), self.head)
-            return self.worktree()
+            with TemporaryDirectory(dir=self.root, prefix="review-") as temporary:
+                incoming = Path(temporary) / "files"
+                run_git(self.root, "init", "--template=", str(incoming))
+                run_git(incoming, "fetch", "--no-tags", "--depth=1", "--", self.host.remote, self.host.ref,
+                        timeout=20, authorization=self.host.token.get_secret_value() if self.host.token else None,
+                        authorization_username="oauth2" if not self.host.github else "x-access-token")
+                if run_git(incoming, "rev-parse", "--verify", "FETCH_HEAD").strip() != self.head:
+                    raise HTTPException(409, "The pull request changed during checkout. Refresh the review.")
+                run_git(incoming, "switch", "--detach", "FETCH_HEAD")
+                incoming.rename(self.tree)
+            return self.files_dir()
 
     def review_changes(self) -> dict:
         if not self.ready:
             return {"diff": "", "whitespace": None, "notice": None}
         with self.lock():
-            tree = self.worktree()
+            tree = self.files_dir()
             try:
                 return {
                     "diff": run_git(tree, "diff", "--no-ext-diff", "--no-textconv", "--no-color", "HEAD", "--"),

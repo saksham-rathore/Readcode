@@ -39,7 +39,7 @@ settings = get_settings()
 
 CHAT_SYSTEM_PROMPT = (
     "You are Readcode, a coding assistant. When the user asks for a code change, use the available "
-    "worktree tools to inspect and edit files directly. Read existing files before replacing them. "
+    "project file tools to inspect and edit files directly. Read existing files before replacing them. "
     "After an edit, inspect the diff and state which files changed. Never claim that you ran tests or "
     "verified a build unless a tool actually did so. When the user asks to push, create a checkpoint "
     "and publish the branch with the tools. A Git account connection or token may authorize the push, "
@@ -175,9 +175,9 @@ async def chat(payload: ChatRequest, request: Request, owner_id: str = Depends(r
             clone_token = await connected_token(session, owner_id, provider) if provider and not candidate.imported else None
             context = await run_in_threadpool(prepare_chat_context, project.id, conversation.id, project.repository_url, payload.prompt, clone_token)
             repo = candidate
-            system_prompt += f" The worktree tools operate on this thread's project files.\n\n{context}"
+            system_prompt += f" The file tools operate on this thread's project files.\n\n{context}"
     if repo is None:
-        system_prompt += " No worktree is connected to this thread; explain that a project repository must be connected or imported before editing."
+        system_prompt += " No project files are connected to this thread; explain that a project source must be connected or imported before editing."
     async with record_activity(session, owner_id, conversation.project_id, conversation.id, agent_id, "agent", conversation.title):
         answer = await (
             complete_with_tools(
@@ -226,9 +226,9 @@ async def chat_stream(payload: ChatRequest, request: Request, owner_id: str = De
             clone_token = await connected_token(session, owner_id, provider) if provider and not candidate.imported else None
             context = await run_in_threadpool(prepare_chat_context, project.id, conversation.id, project.repository_url, payload.prompt, clone_token)
             repo = candidate
-            system_prompt += f" The worktree tools operate on this thread's project files.\n\n{context}"
+            system_prompt += f" The file tools operate on this thread's project files.\n\n{context}"
     if repo is None:
-        system_prompt += " No worktree is connected to this thread; explain that a project repository must be connected or imported before editing."
+        system_prompt += " No project files are connected to this thread; explain that a project source must be connected or imported before editing."
     conversation_id, project_id, title = conversation.id, conversation.project_id, conversation.title
     repository_url = project.repository_url if project else None
     push_token = payload.github_token.get_secret_value() if payload.github_token else None
@@ -382,7 +382,7 @@ async def suggest_workspace_action(
     repo = await action_repository(payload.thread_id, project, owner, db)
     actions = available_actions(project.repository_url, repo)
     if not actions:
-        raise HTTPException(409, "Connect a repository or open a thread worktree to use workspace actions.")
+        raise HTTPException(409, "Connect a project source or open a thread's files to use workspace actions.")
     model = await require_agent(db, owner, settings, payload.agent_id)
     await db.commit()
     options = "\n".join(f"{action}: {ACTION_DESCRIPTIONS[action]}" for action in actions)

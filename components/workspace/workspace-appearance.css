@@ -577,7 +577,7 @@
 .workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar > svg { flex: none; transform: none; transition: none; }
 .workspace-shell .workspace-sidebar-controls .workspace-schedule-sidebar:hover > svg { transform: none; }
 
-/* Worktree controls: compact hierarchy and consistent surfaces. */
+/* Project file controls: compact hierarchy and consistent surfaces. */
 .workspace-shell .workspace-repo-slot {
   border-color: var(--workspace-line);
   background: var(--workspace-tools-background);
@@ -874,7 +874,7 @@
   background-image: none !important;
 }
 
-/* Worktree: one clear heading, one tab row, and spaced content groups. */
+/* Project files: one clear heading and spaced content groups. */
 .workspace-shell .workspace-repo { padding: 20px 18px 26px; }
 .workspace-repo-heading { margin-bottom: 20px; }
 .workspace-repo-heading h2 { font-size: 16px; font-weight: 600; }

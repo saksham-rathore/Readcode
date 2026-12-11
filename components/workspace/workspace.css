@@ -1521,7 +1521,7 @@
 .workspace-shortcuts-panel:not([data-expanded="true"]) .workspace-shortcut > svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { .workspace-shortcuts-panel .workspace-shortcuts-toolbar { transition: none; } }
 
-/* Worktree uses the same full-height sidebar surface as the other tools. */
+/* Project files use the same full-height sidebar surface as the other tools. */
 .workspace-shell .workspace-repo-slot {
   top: 0;
   right: 0;

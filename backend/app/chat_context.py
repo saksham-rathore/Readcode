@@ -30,7 +30,7 @@ def prepare_chat_context(project_id: str, thread_id: str, repository_url: str | 
             raise HTTPException(409, "Connect or import a repository before editing files.")
         repo.clone(public_clone_url(repository_url), token)
     if not repo.ready:
-        repo.open_worktree()
+        repo.open_files()
 
     paths = repo.files()
     source_paths = [path for path in paths if _safe_source(path)]

@@ -87,7 +87,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
     });
     setReview({ ...review, changes });
     setProposal(null);
-    setNotice("Edit applied to the review worktree.");
+    setNotice("Edit applied to the review files.");
   }
 
   async function postComment() {
@@ -147,7 +147,7 @@ export default function AdvancedPullRequestReview({ path, modelAvailable, github
         <h4>Proposed replacement</h4>
         <div><small>Before</small><pre className="workspace-diff">{proposal.suggestion.edit.original}</pre></div>
         <div><small>After</small><pre className="workspace-diff">{proposal.suggestion.edit.replacement || "Remove this block"}</pre></div>
-        <button type="button" className="workspace-quiet" disabled={Boolean(pending)} onClick={() => void run("Applying edit…", applyEdit)}>Apply to review worktree</button>
+        <button type="button" className="workspace-quiet" disabled={Boolean(pending)} onClick={() => void run("Applying edit…", applyEdit)}>Apply to review files</button>
       </div>}
       <details open>
         <summary>Local Git diff</summary>

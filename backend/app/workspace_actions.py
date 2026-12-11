@@ -11,8 +11,8 @@ Action = Literal["browser", "github", "files", "terminal"]
 ACTION_DESCRIPTIONS: dict[Action, str] = {
     "browser": "Open the project's public repository in the browser",
     "github": "Open the project's GitHub Issues page",
-    "files": "List files inside the selected thread's worktree",
-    "terminal": "Read the selected worktree's Git status and recent commits",
+    "files": "List the selected thread's project files",
+    "terminal": "Read the selected thread's Git status and recent commits",
 }
 
 
@@ -60,10 +60,10 @@ def run_action(action: Action, repository_url: str | None, repo: Repository | No
             raise HTTPException(409, "Connect a supported repository before opening this page.")
         return ActionResult(url=f"{url}/issues" if action == "github" else url)
     if not repo:
-        raise HTTPException(409, "Select a thread and open its worktree first.")
+        raise HTTPException(409, "Select a thread and open its project files first.")
     if action == "files":
-        return ActionResult(output="\n".join(repo.files()) or "The worktree has no files.")
-    tree = repo.worktree()
+        return ActionResult(output="\n".join(repo.files()) or "The project has no files.")
+    tree = repo.files_dir()
     status = run_git(tree, "status", "--short", "--branch")
     log = run_git(tree, "log", "-10", "--oneline", "--no-decorate")
     return ActionResult(output=f"$ git status --short --branch\n{status}\n$ git log -10 --oneline --no-decorate\n{log}")

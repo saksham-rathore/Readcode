@@ -48,7 +48,7 @@ export default function WorkspaceTerminal({ open, projectId, threadId, onClose }
         </button>
       </header>
       <div className="workspace-terminal-output">
-        {!canRun && <p>Select a thread with an open worktree.</p>}
+        {!canRun && <p>Select a thread with project files.</p>}
         {running && <p role="status">Running Git commands…</p>}
         {error && <p className="workspace-alert" role="alert">{error}</p>}
         {output && <pre tabIndex={0} aria-label="Git command output">{output}</pre>}

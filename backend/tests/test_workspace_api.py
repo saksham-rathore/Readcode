@@ -67,7 +67,7 @@ class WorkspaceAPITests(unittest.IsolatedAsyncioTestCase):
         t = prefix + "threads/" + thread["id"]
         for path in ("/v1/projects", p + "/threads", p + "/repository", t, prefix + "usage", prefix + "activity", prefix + "agents", prefix + "model-preference"):
             await self.request("GET", path)
-        await self.request("POST", t + "/worktree", {"approved": True})
+        await self.request("POST", t + "/project-files", {"approved": True})
         initial = (await self.request("GET", t + "/checkpoints"))[0]["id"]
         write = {"approved": True, "path": "src/example.txt", "content": "hello\n", "expected": None}
         await self.request("POST", t + "/file", write)

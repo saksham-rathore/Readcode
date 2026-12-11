@@ -97,7 +97,7 @@ class CodingAgentTests(unittest.IsolatedAsyncioTestCase):
                 return None
 
         class FakeRepo:
-            def worktree(self):
+            def files_dir(self):
                 return "worktree"
 
         run = FakeRun()
@@ -121,7 +121,7 @@ class CodingAgentTests(unittest.IsolatedAsyncioTestCase):
         ):
             repo = Repository("project", "thread")
             repo.initialize({"src/app/page.tsx": b"export default function Home() { return null }\n"})
-            repo.open_worktree()
+            repo.open_files()
             requests = []
 
             def provider(request):

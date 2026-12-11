@@ -95,7 +95,7 @@ async def execute_run(run_id: str, client: httpx.AsyncClient):
         model = await require_agent(db, task.owner_id, get_settings(), task.agent_id)
         if model.protocol not in {"openai", "anthropic"}:
             raise RuntimeError("This model cannot run in a scheduled worker")
-        # The thread ID is stable for retries; worktree edits are not restarted on a new branch.
+        # The thread ID is stable for retries, so file edits stay in the same project copy.
         if not run.thread_id:
             thread = Conversation(owner_id=task.owner_id, project_id=project.id, title=task.prompt[:80])
             db.add(thread)
@@ -107,7 +107,7 @@ async def execute_run(run_id: str, client: httpx.AsyncClient):
         if not project.repository_url and not repo.imported:
             raise RuntimeError("Scheduled repository is unavailable on this worker")
         context = await asyncio.to_thread(prepare_chat_context, project.id, run.thread_id, project.repository_url, task.prompt)
-        system = ("You are Readcode, a coding assistant. Inspect and edit this worktree. "
+        system = ("You are Readcode, a coding assistant. Inspect and edit these project files. "
                   "Never publish or merge without a new approval. Describe changed files.\n\n" + context)
         async def progress(snapshot):
             await db.refresh(run)

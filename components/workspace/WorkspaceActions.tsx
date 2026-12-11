@@ -16,7 +16,7 @@ function WorkspaceActionIcon({ size = 20 }: { size?: number }) {
 const actions = {
   browser: { label: "Browser", description: "Open the repository website", icon: BrowserIcon },
   github: { label: "GitHub", description: "Open repository issues", icon: GithubLogoIcon },
-  files: { label: "Workspace files", description: "List files in the thread’s worktree", icon: FolderSimpleIcon },
+  files: { label: "Workspace files", description: "List the selected thread’s project files", icon: FolderSimpleIcon },
   terminal: { label: "Terminal", description: "Run Git status and recent log", icon: TerminalWindowIcon },
 } as const;
 

@@ -1,6 +1,6 @@
 import { useTransientText } from "./useTransientText";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilePlusIcon, FilesIcon, GitBranchIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, WrenchIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatsIcon, CheckIcon, CpuIcon, DeviceMobileIcon, FilesIcon, GitPullRequestIcon, GlobeIcon, LinkSimpleIcon, PictureInPictureIcon, TerminalWindowIcon, WrenchIcon } from "@phosphor-icons/react";
 import gsap from "gsap";
 import Image from "next/image";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -65,7 +65,6 @@ const shortcuts = [
   { key: "B", title: "Browser", icon: GlobeIcon },
   { key: "T", title: "Terminal", icon: TerminalWindowIcon },
   { key: "F", title: "Files", icon: FilesIcon },
-  { key: "D", title: "Diff", icon: FilePlusIcon },
   { key: "P", title: "Pull Requests", icon: GitPullRequestIcon },
   { key: "L", title: "Linked Pull Requests", icon: LinkSimpleIcon },
   { key: "M", title: "Device", icon: DeviceMobileIcon },
@@ -211,7 +210,7 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
       }
       if (active || (event.target instanceof HTMLElement && event.target.closest(".workspace-profile")) || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const match = shortcuts.find(shortcut => shortcut.key === event.key.toUpperCase());
-      if (match && (hasProject || (match.key !== "F" && match.key !== "D"))) {
+      if (match && (hasProject || match.key !== "F")) {
         event.preventDefault();
         onSelect(match.key);
       }
@@ -233,10 +232,10 @@ export default function ShortcutGuide({ open, onClose, onSelect, onBack, onOpenN
         {active && <div className="workspace-shortcuts-section-heading"><h2 id="workspace-shortcuts-title" ref={heading} tabIndex={-1}>{title}</h2></div>}
         {active ? children : section === "tools" && <ul className="workspace-shortcuts-list" role="list" aria-label="Tools">
           {actions && <li>{actions}</li>}
-          <li><button type="button" className="workspace-shortcut" aria-label="Repository tools" title="Repository tools" disabled={!hasProject} onClick={onOpenRepository}><GitBranchIcon size={20} aria-hidden="true" /><span>Repository tools</span></button></li>
-          {shortcuts.filter(({ key }) => key !== "F" && key !== "D").map(({ key, title, icon: Icon }) => (
+          <li><button type="button" className="workspace-shortcut" aria-label="Project files" title="Project files" disabled={!hasProject} onClick={onOpenRepository}><FilesIcon size={20} aria-hidden="true" /><span>Project files</span></button></li>
+          {shortcuts.filter(({ key }) => key !== "F").map(({ key, title, icon: Icon }) => (
             <li key={key}>
-              <button type="button" className="workspace-shortcut" aria-label={title} title={title} disabled={!hasProject && (key === "F" || key === "D")} onClick={() => onSelect(key)}>
+              <button type="button" className="workspace-shortcut" aria-label={title} title={title} onClick={() => onSelect(key)}>
                 <Icon size={20} aria-hidden="true" /><span>{title}</span>
               </button>
             </li>

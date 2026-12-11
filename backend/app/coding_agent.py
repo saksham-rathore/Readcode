@@ -43,14 +43,14 @@ TOOL_PARAMETERS = {
     "publish_branch": {"type": "object", "properties": {}, "required": []},
 }
 TOOL_DESCRIPTIONS = {
-    "list_files": "List files in this thread's worktree.",
-    "read_file": "Read a UTF-8 file in this thread's worktree before editing it.",
-    "write_file": "Create or replace a UTF-8 file in this thread's worktree. For an existing file, pass its exact previous content as expected.",
+    "list_files": "List this thread's project files.",
+    "read_file": "Read a UTF-8 project file before editing it.",
+    "write_file": "Create or replace a UTF-8 project file. For an existing file, pass its exact previous content as expected.",
     "delete_file": "Delete a UTF-8 file after reading it. Pass its exact previous content as expected.",
-    "get_changes": "Inspect the uncommitted Git status and diff in this thread's worktree.",
-    "run_command": "Run one read-only Git command (status, diff, log, or files) in the thread worktree. Arbitrary shell commands are unavailable.",
+    "get_changes": "Inspect the uncommitted Git status and diff in this thread's project copy.",
+    "run_command": "Run one read-only Git command (status, diff, log, or files) in the thread's project copy. Arbitrary shell commands are unavailable.",
     "update_plan": "Record a concise task plan for multi-step work. Update statuses as actual steps finish; do not invent completed work.",
-    "create_checkpoint": "Commit the current worktree changes to this thread's branch. Use a short descriptive title.",
+    "create_checkpoint": "Commit the current project changes to this thread's branch. Use a short descriptive title.",
     "publish_branch": "Push the committed thread branch to GitHub or GitLab. Requires a connected Git account or a token supplied in the composer; never include a token in a model message.",
 }
 
@@ -173,7 +173,7 @@ async def complete_with_tools(
         from cursor_sdk import LocalAgentOptions
         from cursor_sdk.asyncio import AsyncAgent, AsyncClient
 
-        tree = str(repo.worktree())
+        tree = str(repo.files_dir())
         await emit("model_started", {"model": model.model})
         try:
             async with await AsyncClient.launch_bridge(workspace=tree) as cursor:
@@ -204,10 +204,10 @@ async def complete_with_tools(
         from copilot import CopilotClient
         from copilot.generated.rpc import PermissionDecisionApproveOnce, PermissionDecisionReject
 
-        tree = repo.worktree().resolve()
+        tree = repo.files_dir().resolve()
         await emit("model_started", {"model": model.model})
 
-        def allow_worktree_files(request, _invocation):
+        def allow_project_files(request, _invocation):
             if request.kind not in {"read", "write"} or getattr(request, "request_sandbox_bypass", False):
                 return PermissionDecisionReject()
             value = getattr(request, "resolved_path", None) or getattr(request, "path", None) or getattr(request, "file_name", None)
@@ -223,7 +223,7 @@ async def complete_with_tools(
         )
         try:
             session = await copilot.create_session(
-                model="auto", working_directory=str(tree), on_permission_request=allow_worktree_files,
+                model="auto", working_directory=str(tree), on_permission_request=allow_project_files,
             )
             prompt = system + "\n\n" + "\n\n".join(f"{item['role']}: {item['content']}" for item in messages)
             response = await session.send_and_wait(prompt)

@@ -3,7 +3,7 @@
 import { useTransientText } from "./useTransientText";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitBranchIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowBendUpLeftIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CaretDownIcon, CheckIcon, CheckCircleIcon, ClockIcon, CopyIcon, CpuIcon, FilesIcon, FolderSimpleIcon, GitForkIcon, LinkIcon, MagnifyingGlassIcon, MicrophoneIcon, NotePencilIcon, PaperclipIcon, PencilSimpleIcon, PictureInPictureIcon, SidebarSimpleIcon, StopIcon, XIcon } from "@phosphor-icons/react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AgentAvatar, type AgentShape } from "@/components/ui/AgentAvatar";
@@ -12,7 +12,7 @@ import { StreamingMessageContent } from "./StreamingMessageContent";
 import { useReadcodeDesktop } from "@/lib/readcode-desktop";
 import { streamWorkspaceChat, workspaceRequest, type Agent, type AgentEvent, type AgentEventBatch, type AgentExecution, type History, type Message, type Project, type TaskStatus, type Thread, type WorkspaceActivity } from "./api";
 import ScheduledTasks from "./ScheduledTasks";
-import RepositoryPanel, { type RepositoryTab } from "./RepositoryPanel";
+import ProjectFilesPanel from "./ProjectFilesPanel";
 import ModelPicker from "./ModelPicker";
 import SidebarUsage from "./SidebarUsage";
 import ProjectSourcePicker from "./ProjectSourcePicker";
@@ -30,7 +30,6 @@ const themeKey = "readcode.workspace.theme";
 const darkPreference = "(prefers-color-scheme: dark)";
 const notchDesktopNotice = "Open Readcode in the desktop app to use Universal Notch.";
 type Theme = "light" | "dark";
-type ThreadWorktree = { imported: boolean; ready: boolean; branch: string | null };
 type SpeechCapture = {
   lang: string;
   continuous: boolean;
@@ -168,7 +167,6 @@ export default function Workspace() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [showNav, setShowNav] = useState(false);
   const [repoPreference, setRepoPreference] = useState<boolean>();
-  const [repoTab, setRepoTab] = useState<RepositoryTab>("files");
   const [repoRefresh, setRepoRefresh] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(true);
   const [showProfile, setShowProfile] = useState(false);
@@ -179,7 +177,6 @@ export default function Workspace() {
   const [navigationIndex, setNavigationIndex] = useState(-1);
   const [detailsThreadId, setDetailsThreadId] = useState("");
   const [detailsPosition, setDetailsPosition] = useState({ top: 0, left: 0 });
-  const [threadWorktrees, setThreadWorktrees] = useState<Record<string, ThreadWorktree | "unavailable">>({});
   const navigating = useRef(false);
   const detailsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const browserTheme = useSyncExternalStore(subscribeToSystemTheme, currentTheme, () => undefined);
@@ -279,15 +276,6 @@ export default function Workspace() {
   const detailsThread = threads.find(item => item.id === detailsThreadId);
   const detailsProject = projects.find(item => item.id === detailsThread?.project_id);
   const detailsAgent = agents?.find(item => item.id === detailsThread?.agent_id);
-  const detailsWorktree = detailsThread ? threadWorktrees[detailsThread.id] : undefined;
-  useEffect(() => {
-    if (!detailsThreadId) return;
-    const controller = new AbortController();
-    workspaceRequest<ThreadWorktree>(`threads/${detailsThreadId}/worktree`, undefined, controller.signal)
-      .then(status => { if (!controller.signal.aborted) setThreadWorktrees(items => ({ ...items, [detailsThreadId]: status })); })
-      .catch(() => { if (!controller.signal.aborted) setThreadWorktrees(items => ({ ...items, [detailsThreadId]: "unavailable" })); });
-    return () => controller.abort();
-  }, [detailsThreadId]);
   useEffect(() => () => { if (detailsTimer.current) clearTimeout(detailsTimer.current); }, []);
 
   function closeThreadDetails() {
@@ -731,8 +719,6 @@ export default function Workspace() {
   function selectSurface(key: ShortcutKey) {
     switch (key) {
       case "F":
-      case "D":
-        setRepoTab(key === "F" ? "files" : "changes");
         setRepositoryOpen(true);
         setShowShortcuts(false);
         break;
@@ -925,7 +911,6 @@ export default function Workspace() {
       {detailsThread && <div id="workspace-thread-details" className="workspace-thread-details" role="tooltip" style={detailsPosition}>
         <div className="workspace-thread-details-heading"><span className="workspace-thread-details-avatar"><AgentAvatar type={detailsThread.avatar} size={25} /></span><strong>{detailsThread.title}</strong></div>
         <div className="workspace-thread-details-row"><FolderSimpleIcon size={15} aria-hidden="true" /><span>{detailsProject?.name ?? "Project unavailable"}</span></div>
-        <div className="workspace-thread-details-row"><GitBranchIcon size={15} aria-hidden="true" /><span title={detailsWorktree && detailsWorktree !== "unavailable" ? detailsWorktree.branch ?? undefined : undefined}>{detailsWorktree === "unavailable" ? "Worktree unavailable" : detailsWorktree?.ready ? detailsWorktree.branch : detailsWorktree ? "Worktree not opened" : "Checking worktree…"}</span></div>
         <div className="workspace-thread-details-row"><CpuIcon size={15} aria-hidden="true" /><span>{detailsAgent ? `${detailsAgent.label} · ${detailsAgent.model}` : detailsThread.agent_id}</span></div>
         <div className="workspace-thread-details-row"><CheckCircleIcon size={15} aria-hidden="true" /><span>{detailsThread.task_status === "in_progress" ? "In progress" : detailsThread.task_status === "done" ? "Done" : "Open"}</span></div>
         <div className="workspace-thread-details-row"><ClockIcon size={15} aria-hidden="true" /><span>Updated {messageTime(detailsThread.updated_at)}</span></div>
@@ -1065,9 +1050,7 @@ export default function Workspace() {
 
         {project && <div className="workspace-repo-slot" hidden={!showRepo}>
           <button type="button" className="workspace-icon workspace-repo-back" aria-label="Back to shortcuts" title="Back to shortcuts" onClick={() => { setRepoPreference(false); setShowShortcuts(true); setActiveSurface(null); }}><ArrowLeftIcon size={17} /></button>
-          <RepositoryPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} refreshKey={repoRefresh} tab={repoTab} onTabChange={setRepoTab} onConnect={updated => {
-            setProjects(items => items.map(item => item.id === updated.id ? updated : item));
-          }} onAttach={({ path, content }) => {
+          <ProjectFilesPanel key={thread?.id ?? project.id} project={project} threadId={thread?.id} refreshKey={repoRefresh} onAttach={({ path, content }) => {
             if (!addToDraft(`File: ${path}\n\n${content}`)) {
               setChatErrors(items => ({ ...items, [threadId]: "Wait for the active reply or shorten the draft before adding the file." }));
             }
@@ -1084,8 +1067,6 @@ export default function Workspace() {
             <button type="button" aria-label="Project" title="Project" onClick={() => setAdding(true)}><span className="workspace-guide-step-icon"><FolderSimpleIcon size={20} aria-hidden="true" /></span><strong>Project</strong></button>
             <button type="button" aria-label="Thread" title="Thread" onClick={() => { setThreadId(""); setShowNav(false); }}><span className="workspace-guide-step-icon"><NotePencilIcon size={20} aria-hidden="true" /></span><strong>Thread</strong></button>
             <button type="button" aria-label="Files" title="Files" disabled={!thread} onClick={() => selectSurface("F")}><span className="workspace-guide-step-icon"><FilesIcon size={20} aria-hidden="true" /></span><strong>Files</strong></button>
-            <button type="button" aria-label="Changes" title="Changes" disabled={!thread} onClick={() => selectSurface("D")}><span className="workspace-guide-step-icon"><GitBranchIcon size={20} aria-hidden="true" /></span><strong>Changes</strong></button>
-            <button type="button" aria-label="Checkpoints" title="Checkpoints" disabled={!thread} onClick={() => { setRepoTab("checkpoints"); setRepositoryOpen(true); setShowShortcuts(false); }}><span className="workspace-guide-step-icon"><CheckCircleIcon size={20} aria-hidden="true" /></span><strong>Checkpoints</strong></button>
           </div>
         </div>} usage={<SidebarUsage agent={selectedAgent} />}>
           {showShortcuts && (activeSurface === "B" || activeSurface === "M") && (
