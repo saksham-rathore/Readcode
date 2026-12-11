@@ -28,7 +28,7 @@ def user_message(prompt: str, attachments: list[ChatAttachment], protocol: str) 
             raise HTTPException(422, "Choose a file with a valid name.")
         try:
             content = base64.b64decode(attachment.data, validate=True)
-        except (ValueError, binascii.Error):
+        except (ValueError, binascii.Error):    
             raise HTTPException(422, "Attachment data is invalid.") from None
         if not content or len(content) > MAX_BYTES:
             raise HTTPException(413, "Each attachment must be under 4 MB.")
